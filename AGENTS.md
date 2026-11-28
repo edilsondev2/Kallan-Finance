@@ -57,3 +57,5 @@ use the editor.
 - Permission regression tests execute actual migrations in in-memory PostgreSQL with test-only auth/storage stubs; this covers direct data-access bypasses without creating application accounts or persisting fixtures.
 
 - Malvo credentials and REST stay in the server-only provider adapter; authenticated functions validate real coverage and item ownership before writes. Why: sandbox connections must never become real financial data.
+
+- Public entry and session-return cover share WelcomeCarousel; entering dismisses the cover for that browser session. Why: consistent returning-client presentation without interrupting internal navigation.

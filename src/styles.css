@@ -499,3 +499,55 @@
     scroll-behavior: auto !important;
   }
 }
+
+/* Cinematic welcome: shared by the public entry and returning-client cover. */
+.k-welcome {
+  --welcome-shade: linear-gradient(180deg, color-mix(in srgb, var(--background) 25%, transparent) 0%, transparent 25%, color-mix(in srgb, var(--background) 45%, transparent) 48%, var(--background) 92%);
+  --welcome-side: linear-gradient(90deg, color-mix(in srgb, var(--background) 92%, transparent), color-mix(in srgb, var(--background) 20%, transparent) 68%);
+  position: relative; isolation: isolate; min-height: 100svh; overflow: hidden; background: var(--background); color: var(--foreground); letter-spacing: 0;
+}
+.k-welcome-return { position: fixed; inset: 0; z-index: 100; overflow-y: auto; }
+.k-welcome-photos, .k-welcome-shade { position: absolute; inset: 0; z-index: -1; }
+.k-welcome-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transition: opacity .85s ease; }
+.k-welcome-photo.is-active { opacity: 1; }
+.k-welcome-photo.portrait { object-position: 50% 22%; }
+.k-welcome-photo.business { object-position: 38% 32%; }
+.k-welcome-photo.together { object-position: 48% 35%; }
+.k-welcome-shade { background: var(--welcome-shade); }
+.k-welcome-inner { min-height: 100svh; max-width: 1400px; margin: auto; padding: max(28px, env(safe-area-inset-top)) 26px max(18px, env(safe-area-inset-bottom)); display: flex; flex-direction: column; justify-content: space-between; }
+.k-welcome-header { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.k-welcome-brand { display: flex; gap: 12px; align-items: center; }
+.k-welcome-brand > svg { width: 48px; height: 56px; }
+.k-welcome-brand .sp { fill: var(--brand); stroke: var(--brand); }
+.k-welcome-brand > span { border-left: 1px solid var(--muted-foreground); padding-left: 18px; }
+.k-welcome-brand b { font-size: 20px; font-weight: 700; display: block; }
+.k-welcome-brand small { font-size: 11px; color: var(--muted-foreground); display: block; }
+.k-welcome-dots { display: flex; gap: 2px; }
+.k-welcome-dot { width: 28px; height: 36px; padding: 0; }
+.k-welcome-dot span { width: 18px; height: 5px; border-radius: 8px; background: var(--muted-foreground); transition: background .25s; }
+.k-welcome-dot.is-active span { background: var(--brand); width: 26px; }
+.k-welcome-content { margin-top: 260px; width: 100%; max-width: 620px; }
+.k-welcome-copy { animation: fade .5s ease-out; }
+.k-welcome-eyebrow { display: none; }
+.k-welcome h1 { font-family: var(--font-sans); font-size: 36px; font-weight: 700; line-height: 1.12; letter-spacing: 0; text-wrap: initial; }
+.k-welcome h1 span { display: block; }
+.k-welcome-accent { color: var(--brand); }
+.k-welcome-description { border-left: 2px solid var(--brand); padding-left: 16px; margin: 24px 0 28px; max-width: 390px; color: var(--foreground); font-size: 16px; line-height: 1.5; }
+.k-welcome-cta { width: 100%; height: 60px; border-radius: 32px; justify-content: space-between; padding: 0 26px; font-size: 17px; }
+.k-welcome-register { display: flex; width: 100%; margin-top: 10px; font-size: 12px; color: var(--muted-foreground); }
+.k-welcome-register span { color: var(--foreground); }
+.k-welcome-footer { border-top: 1px solid var(--border-strong); margin-top: 18px; padding-top: 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; color: var(--muted-foreground); font-size: 11px; }
+.k-welcome-footer button { color: var(--muted-foreground); }
+@media (min-width: 768px) {
+ .k-welcome-inner { padding: 42px 64px 34px; }
+ .k-welcome-shade { background: var(--welcome-side), var(--welcome-shade); }
+ .k-welcome-photo.portrait { object-position: 70% 27%; }
+ .k-welcome-content { margin-top: 210px; }
+ .k-welcome h1 { font-size: 64px; }
+ .k-welcome-description { font-size: 18px; margin-top: 28px; }
+ .k-welcome-actions, .k-welcome-footer { max-width: 450px; }
+ .k-welcome-eyebrow { display: block; font-size: 11px; color: var(--muted-foreground); margin-bottom: 24px; }
+}
+@media (max-width: 380px) { .k-welcome h1 { font-size: 31px; } .k-welcome-inner { padding-left: 20px; padding-right: 20px; } .k-welcome-brand b { font-size: 17px; } }
+@media (max-height: 740px) and (max-width: 767px) { .k-welcome-content { margin-top: 180px; } .k-welcome-description { margin: 16px 0 20px; font-size: 14px; } }
+.k-welcome-dot[aria-pressed="true"], .k-welcome-dot[aria-pressed="false"] { background: transparent; box-shadow: none; }

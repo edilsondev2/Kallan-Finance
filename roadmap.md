@@ -12,3 +12,5 @@
 - [ ] Negócios — ainda página de título; perfil empresarial, lançamentos, indicadores e metas aguardam implementação após validar a etapa financeira.
 - [ ] Comunidade — ainda página de título; feed, publicações e interações aguardam implementação após validar a etapa financeira.
 - [ ] Validação geral — fluxos autenticados, isolamento real, responsividade das telas privadas e integrações externas ainda não verificados.
+
+- [x] Tela de retorno — carrossel com 3 fotografias reais na entrada e retorno de sessão; fotos, acesso ao login, entrada autenticada e ausência de cortes verificados em celular/computador.

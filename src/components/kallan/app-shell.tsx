@@ -8,6 +8,7 @@ import { cn } from "@/lib/utils";
 import { KallanGlyph } from "./logo";
 import { KallanChatProvider, useKallanChat } from "./kallan-chat";
 import { MORE_NAV, PRIMARY_NAV } from "./nav-config";
+import { WelcomeCarousel } from "@/modules/auth/welcome-carousel";
 
 function isActive(pathname: string, to: string) {
   return pathname === to || pathname.startsWith(to + "/");
@@ -136,41 +137,18 @@ function TabBar() {
   );
 }
 
-/** One-time opening animation per browser session. Respects reduced motion. */
+/** Returning clients can enter deliberately instead of waiting through a splash animation. */
 function Intro() {
-  const [phase, setPhase] = useState<"off" | "on" | "out">("off");
-
+  const [open, setOpen] = useState(false);
   useEffect(() => {
     try {
-      if (sessionStorage.getItem("kf-intro")) return undefined;
-      sessionStorage.setItem("kf-intro", "1");
-    } catch {
-      return undefined;
-    }
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return undefined;
-    setPhase("on");
-    const t = window.setTimeout(() => setPhase("out"), 2600);
-    return () => window.clearTimeout(t);
+      if (!sessionStorage.getItem('kf-intro')) setOpen(true);
+    } catch { /* no persistent browser storage */ }
   }, []);
-
-  useEffect(() => {
-    if (phase !== "out") return undefined;
-    const t = window.setTimeout(() => setPhase("off"), 600);
-    return () => window.clearTimeout(t);
-  }, [phase]);
-
-  if (phase === "off") return null;
-  return (
-    <div className={cn("k-intro", phase === "out" && "out")} aria-hidden="true" onClick={() => setPhase("out")}>
-      <div className="k-px" />
-      <span className="k-mark big">
-        <KallanGlyph animated />
-      </span>
-      <div className="k-intro-name">KALLAN</div>
-      <div className="k-intro-sub">Seu dinheiro, em um só lugar</div>
-      <div className="k-intro-hint">Toque para entrar</div>
-    </div>
-  );
+  if (!open) return null;
+  return <div className="k-welcome-return" role="dialog" aria-modal="true" aria-label="Bem-vindo de volta">
+    <WelcomeCarousel onContinue={() => { try { sessionStorage.setItem('kf-intro', '1'); } catch {} setOpen(false); }} />
+  </div>;
 }
 
 export function AppShell({ children }: { children: ReactNode }) {

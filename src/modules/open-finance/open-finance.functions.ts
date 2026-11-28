@@ -56,7 +56,7 @@ async function loadConnection(id: string, userId: string) {
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const { data } = await supabaseAdmin.from('of_connections').select(CONN_COLS).eq('id', id).eq('user_id', userId).in('provider', ['malvo', 'malvo_sandbox']).maybeSingle();
   if (!data?.provider_item_id) throw new Error('Conexão não encontrada.');
-  return data;
+  return { ...data, provider_item_id: data.provider_item_id };
 }
 
 /** Records an item the user just authorized, then imports its data. Trusts only what the provider returns for it. */
@@ -84,12 +84,12 @@ export const registerConnection = createServerFn({ method: 'POST' })
       .upsert({ user_id: context.userId, provider: sandbox ? 'malvo_sandbox' : 'malvo', provider_item_id: item.id, institution_name: item.connector.name, status, status_detail: item.executionStatus ?? null, last_sync_at: item.lastUpdatedAt ?? null }, { onConflict: 'provider,provider_item_id' })
       .select('id, user_id, provider, provider_item_id, institution_name, status')
       .single();
-    if (error) { console.error('[open-finance] save connection failed', error.code); throw new Error('Não foi possível salvar a conexão.'); }
+    if (error || !row?.provider_item_id) throw new Error('Não foi possível salvar a conexão.');
     let sync: Awaited<ReturnType<typeof syncConnection>> | null = null;
     let syncError: string | null = null;
     // In test mode a sandbox item may report a non-success status right after connecting; still try to import so the data can be checked.
     if (status === 'completed' || status === 'verifying' || status === 'syncing' || status === 'connecting' || status === 'awaiting_authorization' || (sandbox && status === 'failed')) {
-      try { sync = await syncConnection(row); }
+      try { sync = await syncConnection({ ...row, provider_item_id: row.provider_item_id }); }
       catch (e) {
         if (e instanceof MalvoError && e.code === 'ITEM_CONSENT_TERMINATED') await supabaseAdmin.from('of_connections').update({ status: 'consent_expired', status_detail: e.code }).eq('id', row.id);
         syncError = 'A importação dos dados falhou. Use "Atualizar dados" para tentar de novo.';
