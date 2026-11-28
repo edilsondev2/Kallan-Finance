@@ -150,7 +150,8 @@ export function Overview() {
 
   const fmt = (n: number) => (hidden ? "R$ ••••••" : formatBRL(n));
   const name = firstName(profile?.display_name);
-  const used = month.income > 0 ? Math.min(1, month.expenses / month.income) : 0;
+  const rawUsed = month.income > 0 ? month.expenses / month.income : 0;
+  const used = Math.min(1, rawUsed); // the bar is capped; the mood uses the real ratio
   const ratio = variation && variation.previous !== 0 ? variation.change / Math.abs(variation.previous) : null;
 
   // Donut
@@ -206,9 +207,9 @@ export function Overview() {
   const tod = hour < 5 ? "night" : hour < 10 ? "dawn" : hour < 17 ? "day" : hour < 20 ? "dusk" : "night";
   const mood =
     month.income > 0
-      ? used <= 0.7
+      ? rawUsed <= 0.7
         ? "Seu mês está no ritmo"
-        : used <= 1
+        : rawUsed <= 1
           ? "Fique de olho nos gastos do mês"
           : "Você gastou mais do que recebeu"
       : "Bem-vindo de volta";
@@ -349,11 +350,11 @@ export function Overview() {
               <b><Money count value={month.expenses} /></b>
             </div>
           </div>
-          <div className="k-m-bar" role="img" aria-label={`Você gastou ${Math.round(used * 100)}% do que recebeu`}>
+          <div className="k-m-bar" role="img" aria-label={`Você gastou ${Math.round(rawUsed * 100)}% do que recebeu`}>
             <i style={{ width: `${(used * 100).toFixed(1)}%` }} />
           </div>
           <div className="k-m-foot">
-            <span>{month.income > 0 ? `Você gastou ${Math.round(used * 100)}% do que recebeu` : "Sem entradas neste mês"}</span>
+            <span>{month.income > 0 ? `Você gastou ${Math.round(rawUsed * 100)}% do que recebeu` : "Sem entradas neste mês"}</span>
             <b>
               {month.result < 0 ? "−" : "+"} <Money value={Math.abs(month.result)} />
             </b>
@@ -474,7 +475,7 @@ export function Overview() {
             {recent.length ? (
               recent.map((t) => {
                 const cat = t.category_id ? catById.get(t.category_id) : undefined;
-                const income = t.direction === "in";
+                const income = t.direction === "in" && t.type !== "transfer";
                 return (
                   <div key={t.id} className="k-tx">
                     <MerchantLogo description={t.description} size={42} className="rounded-[14px]" fallback={<CategoryIcon icon={cat?.icon} color={cat?.color} className="size-[42px] rounded-[14px]" />} />
@@ -486,7 +487,7 @@ export function Overview() {
                       </div>
                     </div>
                     <div className={cn("k-tx-amt", income && "in")}>
-                      {income ? "+" : "−"} <Money value={Math.abs(toNumber(t.amount))} />
+                      {t.type === "transfer" ? "" : income ? "+ " : "− "}<Money value={Math.abs(toNumber(t.amount))} />
                     </div>
                   </div>
                 );

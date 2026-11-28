@@ -131,6 +131,7 @@ export function financialPosition(
 export function cashVariation(snapshots: BalanceSnapshot[], accounts: Account[], days = 30, now = new Date()): { previous: number; current: number; change: number } | null {
   const cutoff = now.getTime() - days * 86400000;
   let previous = 0;
+  let current = 0;
   let hasHistory = false;
   for (const acc of accounts) {
     const past = snapshots
@@ -139,10 +140,11 @@ export function cashVariation(snapshots: BalanceSnapshot[], accounts: Account[],
     if (past) {
       hasHistory = true;
       previous += toNumber(past.balance);
+      // Only accounts that existed back then: a recently added account is not a "change" in the balance.
+      current += toNumber(acc.balance);
     }
   }
   if (!hasHistory) return null;
-  const current = sum(accounts.map((a) => toNumber(a.balance)));
   return { previous: round2(previous), current: round2(current), change: round2(current - previous) };
 }
 

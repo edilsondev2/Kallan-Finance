@@ -15,8 +15,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [state, setState] = useState<AuthState>({ session: null, user: null, ready: false });
 
   useEffect(() => {
+    let lastUserId: string | null = null;
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       setState({ session, user: session?.user ?? null, ready: true });
+      const id = session?.user?.id ?? null;
+      // Some auth-js versions re-emit SIGNED_IN when the tab regains focus: only react when the user actually changed.
+      const changed = id !== lastUserId;
+      lastUserId = id;
+      if (event === "SIGNED_IN" && !changed) return;
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       void router.invalidate();
       if (event !== "SIGNED_OUT") void queryClient.invalidateQueries();

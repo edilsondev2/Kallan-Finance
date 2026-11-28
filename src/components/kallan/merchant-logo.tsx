@@ -25,12 +25,17 @@ const MERCHANTS: [string, string][] = [
 
 const strip = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 
+const COMPILED = MERCHANTS.map(([k, dom]) => [new RegExp(`[^a-z0-9]${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^a-z0-9]`), dom] as const);
+const cache = new Map<string, string | null>();
+
 export function merchantDomain(description: string): string | null {
-  const d = ` ${strip(description).replace(/[*_\-/.]/g, (c) => (c === "." ? "." : " "))} `;
-  for (const [k, dom] of MERCHANTS) {
-    if (new RegExp(`[^a-z0-9]${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}[^a-z0-9]`).test(d)) return dom;
-  }
-  return null;
+  const hit = cache.get(description);
+  if (hit !== undefined) return hit;
+  const d = ` ${strip(description).replace(/[*_\-/]/g, " ")} `;
+  const found = COMPILED.find(([re]) => re.test(d))?.[1] ?? null;
+  if (cache.size > 2000) cache.clear();
+  cache.set(description, found);
+  return found;
 }
 
 /**

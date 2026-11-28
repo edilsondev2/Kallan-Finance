@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { ConnectionsPage } from "@/modules/open-finance/connections-page";
 import { pageHead } from "@/lib/metadata";
-import { institutionsOptions, connectionsOptions } from '@/modules/open-finance/queries';
+import { connectionsOptions } from '@/modules/open-finance/queries';
 import { FinanceError, FinanceNotFound, FinancePending } from '@/modules/finance/components/route-states';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -16,7 +16,8 @@ export const Route = createFileRoute("/_authenticated/_app/open-finance")({
   head: () => pageHead("Open Finance", "Conexões bancárias somente para leitura com consentimento oficial."),
   loader: async ({ context }) => {
     if (!context.user.id) return;
-    await Promise.all([context.queryClient.ensureQueryData(institutionsOptions(context.user.id)), context.queryClient.ensureQueryData(connectionsOptions(context.user.id))]);
+    // Institutions load lazily inside the connect flow: a provider outage must not hide the user's existing connections.
+    await context.queryClient.ensureQueryData(connectionsOptions(context.user.id));
   },
   errorComponent: FinanceError,
   pendingComponent: FinancePending,

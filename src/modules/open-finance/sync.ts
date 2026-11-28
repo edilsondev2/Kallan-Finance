@@ -20,7 +20,9 @@ const round2 = (n: number) => Math.round(n * 100) / 100;
 /** Malvo sends amounts as decimals in reais (docs: "Amount units"). Anything unusable becomes 0. */
 export const money = (n: number | null | undefined) => (typeof n === 'number' && Number.isFinite(n) ? round2(n) : 0);
 const clip = (s: string | null | undefined, max: number, fallback: string) => ((s ?? '').trim() || fallback).slice(0, max);
-const dateOnly = (iso: string | null | undefined, fallback: Date) => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(0, 10) : fallback.toISOString().slice(0, 10));
+/** Calendar date in Brazil (UTC-3), so late-evening items do not land on tomorrow. */
+export const brDate = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
+const dateOnly = (iso: string | null | undefined, fallback: Date) => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(0, 10) : brDate(fallback));
 const dayOf = (iso: string | null | undefined) => {
   const d = iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? Number(iso.slice(8, 10)) : NaN;
   return d >= 1 && d <= 31 ? d : null;
@@ -56,7 +58,7 @@ const firstOfMonth = (iso: string) => `${iso.slice(0, 7)}-01`;
 
 /** Closed bills from /bills plus the currently open invoice (the card account's balance, per the docs). */
 export function mapInvoices(card: MalvoAccount, bills: MalvoBill[], cardId: string, c: Ctx): InvoiceRow[] {
-  const today = c.now.toISOString().slice(0, 10);
+  const today = brDate(c.now);
   const sorted = [...bills].filter(b => b.dueDate && /^\d{4}-\d{2}-\d{2}/.test(b.dueDate)).sort((x, y) => (x.dueDate ?? '').localeCompare(y.dueDate ?? ''));
   const sum = (xs: { amount?: number | null }[] | null | undefined) => (xs ?? []).reduce((t, x) => t + money(x.amount), 0);
   const rows: InvoiceRow[] = sorted.map((b, i) => {
@@ -73,8 +75,9 @@ export function mapInvoices(card: MalvoAccount, bills: MalvoBill[], cardId: stri
   });
   const cd = card.creditData ?? {};
   const open = money(card.balance);
-  if (open > 0 && cd.balanceDueDate && /^\d{4}-\d{2}-\d{2}/.test(cd.balanceDueDate)) {
-    rows.push({ user_id: c.userId, card_id: cardId, source: 'open_finance', external_id: `${card.id}:open`, reference_month: firstOfMonth(cd.balanceDueDate), due_date: cd.balanceDueDate.slice(0, 10), amount: open, status: 'open' });
+  if (cd.balanceDueDate && /^\d{4}-\d{2}-\d{2}/.test(cd.balanceDueDate)) {
+    // Always written: when the balance drops to zero the previously open invoice becomes paid instead of lingering as open.
+    rows.push({ user_id: c.userId, card_id: cardId, source: 'open_finance', external_id: `${card.id}:open`, reference_month: firstOfMonth(cd.balanceDueDate), due_date: cd.balanceDueDate.slice(0, 10), amount: Math.max(open, 0), status: open > 0 ? 'open' : 'paid' });
   }
   return rows;
 }
@@ -88,7 +91,9 @@ const PAYS_CARD = /pag(amento|to)?.*fatura|fatura.*cart/i;
 export function mapTransaction(t: MalvoTransaction, target: { kind: 'bank' | 'card'; ourId: string }, c: Ctx): TransactionRow | null {
   const amount = Math.abs(money(t.amount));
   if (amount === 0) return null;
-  const isIn = t.type === 'CREDIT' ? true : t.type === 'DEBIT' ? false : money(t.amount) > 0 && target.kind === 'bank';
+  // Pending or cancelled items usually come back again with a new id once posted: importing them would count the spending twice.
+  if (t.status && !/^(POSTED|COMPLETED|BOOKED)$/i.test(t.status)) return null;
+  const isIn = t.type === 'CREDIT' ? true : t.type === 'DEBIT' ? false : target.kind === 'bank' ? money(t.amount) > 0 : money(t.amount) < 0;
   const description = clip(t.description, 140, 'Movimentação');
   const type: TransactionRow['type'] = target.kind === 'card' ? (isIn ? 'payment' : 'card_purchase') : isIn ? 'income' : PAYS_CARD.test(description) ? 'payment' : 'expense';
   return {

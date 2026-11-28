@@ -58,10 +58,11 @@ export function ConnectFlow({ onClose }: { onClose: () => void }) {
 
   const sheetOpen = step !== "bank";
   const bank = picked ? brandColor(picked.name) : "#7c4dff";
-  const busy = step === "authorizing" || step === "verifying";
   const back = () => {
-    if (busy) return;
-    if (step === "review") setStep("bank");
+    if (step === "verifying") return;
+    // While waiting for the authorization window the user can always give up and go back to the review card.
+    if (step === "authorizing") setStep("review");
+    else if (step === "review") setStep("bank");
     else onClose();
   };
 
@@ -249,6 +250,7 @@ export function ConnectFlow({ onClose }: { onClose: () => void }) {
                   <Loader2 className="mx-auto size-10 animate-spin text-muted-foreground" aria-hidden="true" />
                   <h2 className="k-cn-h2 center">{step === "authorizing" ? "Aguardando autorização" : "Verificando com o provedor"}</h2>
                   <p>{step === "authorizing" ? "Conclua a autorização na janela da instituição. Se ela não abriu, confira se o navegador bloqueou pop-ups." : "Confirmando a conexão antes de mostrá-la como ativa."}</p>
+                  {step === "authorizing" && <Button variant="ghost" type="button" className="mt-4" onClick={back}>Cancelar</Button>}
                 </div>
               )}
 
