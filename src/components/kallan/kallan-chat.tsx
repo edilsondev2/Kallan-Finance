@@ -1,7 +1,8 @@
-import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUp, Briefcase, ChevronRight, Clock, Landmark, Mic, Plus, Receipt, Settings, Sparkles, Users, X } from "lucide-react";
+import { ArrowUp, Briefcase, ChevronRight, Clock, Landmark, Mic, Plus, Receipt, Settings, Sparkles, Square, Users, X } from "lucide-react";
+import { useSpeechInput, type SpeechError } from "@/lib/use-speech-input";
 import { toast } from "sonner";
 import { useUserId } from "@/modules/auth/auth-context";
 import { financeQueryOptions, selectFinanceData } from "@/modules/finance/queries";
@@ -11,6 +12,17 @@ import { firstName } from "@/lib/format";
 import { CategoryIcon } from "./category-icon";
 import { KallanOrb, type OrbState } from "./orb";
 import { useTypewriter } from "@/lib/use-typewriter";
+import { cn } from "@/lib/utils";
+
+const VOICE_BARS = Array.from({ length: 24 }, (_, i) => 0.75 + ((i * 37) % 7) * 0.09);
+const VOICE_ERRORS: Record<SpeechError, string> = {
+  denied: "Permita o uso do microfone nas configurações do navegador para falar com a Kallan.",
+  "no-speech": "Não consegui ouvir. Toque no microfone e tente de novo.",
+  "no-mic": "Não encontrei um microfone neste aparelho.",
+  network: "Sem conexão com o serviço de voz. Tente de novo ou digite.",
+  unsupported: "Este navegador não permite falar com a Kallan. Digite sua mensagem.",
+  failed: "Não foi possível usar o microfone agora. Digite sua mensagem.",
+};
 
 type Msg = { id: number; role: "user" | "bot"; text?: string; blocks?: Block[]; fresh?: boolean };
 
@@ -269,8 +281,14 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages, typing]);
 
+  // Speaking replaces typing: when the person stops talking the text goes to the conversation by itself.
+  const voice = useSpeechInput({
+    onFinal: (t) => ask(t.slice(0, 200)),
+    onError: (e) => toast(VOICE_ERRORS[e]),
+  });
+
   const started = messages.length > 0;
-  const orbState: OrbState = typing ? "thinking" : speakingId !== null ? "speaking" : "idle";
+  const orbState: OrbState = voice.listening ? "listening" : typing ? "thinking" : speakingId !== null ? "speaking" : "idle";
   const onSpeak = useCallback((id: number, on: boolean) => setSpeakingId((cur) => (on ? id : cur === id ? null : cur)), []);
   const onGrow = useCallback(() => {
     const el = scrollRef.current;
@@ -279,11 +297,12 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
 
   function submit(e: FormEvent) {
     e.preventDefault();
+    if (voice.listening) { voice.stop(); return; } // tap while listening = finish now and send what was heard
     if (text.trim()) {
       ask(text);
       setText("");
     } else {
-      toast("A conversa por voz chega na próxima etapa.");
+      voice.start();
     }
   }
 
@@ -380,20 +399,37 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
               ))}
             </div>
           )}
-          <form className="k-composer" onSubmit={submit} autoComplete="off">
-            <button type="button" className="k-cbtn" onClick={() => setSheet("menu")} aria-label="Mais ações">
-              <Plus />
-            </button>
-            <input
-              ref={inputRef}
-              value={text}
-              onChange={(e) => setText(e.target.value)}
-              placeholder="Envie uma mensagem"
-              aria-label="Mensagem para a Kallan"
-              maxLength={200}
-            />
-            <button type="submit" className="k-send" aria-label={text.trim() ? "Enviar mensagem" : "Falar por voz"}>
-              {text.trim() ? <ArrowUp /> : <Mic />}
+          <form className={cn("k-composer", voice.listening && "listening")} onSubmit={submit} autoComplete="off">
+            {voice.listening ? (
+              <button type="button" className="k-cbtn" onClick={voice.cancel} aria-label="Cancelar gravação">
+                <X />
+              </button>
+            ) : (
+              <button type="button" className="k-cbtn" onClick={() => setSheet("menu")} aria-label="Mais ações">
+                <Plus />
+              </button>
+            )}
+            {voice.listening ? (
+              <div className="k-voice" role="status" aria-live="polite">
+                <span className="k-voice-bars" aria-hidden="true">
+                  {VOICE_BARS.map((d, i) => (
+                    <i key={i} style={{ "--i": i, "--d": `${d}s` } as CSSProperties} />
+                  ))}
+                </span>
+                <span className="k-voice-text">{voice.interim ? <b>{voice.interim}</b> : "Ouvindo… pode falar"}</span>
+              </div>
+            ) : (
+              <input
+                ref={inputRef}
+                value={text}
+                onChange={(e) => setText(e.target.value)}
+                placeholder="Envie uma mensagem"
+                aria-label="Mensagem para a Kallan"
+                maxLength={200}
+              />
+            )}
+            <button type="submit" className={cn("k-send", voice.listening && "rec")} aria-label={voice.listening ? "Parar e enviar" : text.trim() ? "Enviar mensagem" : "Falar por voz"}>
+              {voice.listening ? <Square /> : text.trim() ? <ArrowUp /> : <Mic />}
             </button>
           </form>
           <p className="k-chat-note">As respostas usam só os números do seu app. A IA conversacional chega na próxima etapa.</p>
