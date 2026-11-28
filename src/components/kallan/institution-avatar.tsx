@@ -7,7 +7,7 @@ export const normName = (s: string) => s.replace(/\s*\(teste\)\s*$/i, "").normal
 /** Institution logo (from the provider catalog) with initials as the fallback. */
 export function InstitutionAvatar({ name, size = 52, imageUrl }: { name: string; size?: number; imageUrl?: string | undefined }) {
   const [failed, setFailed] = useState(false);
-  const logos = useQuery({ queryKey: ["of-logos"], queryFn: () => getInstitutionLogos(), staleTime: 60 * 60_000, enabled: !imageUrl, retry: false });
+  const logos = useQuery({ queryKey: ["of-logos"], queryFn: () => getInstitutionLogos(), staleTime: 60 * 60_000, enabled: !imageUrl, retry: 1, retryDelay: 30_000 });
   const url = imageUrl ?? logos.data?.[normName(name)];
   if (url && !failed) {
     return <span className="k-cn-av k-cn-logo" style={{ width: size, height: size }}><img src={url} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} /></span>;

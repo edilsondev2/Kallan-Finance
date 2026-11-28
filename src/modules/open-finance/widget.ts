@@ -10,7 +10,7 @@ function load(): Promise<MalvoGlobal> {
     const s = document.createElement('script');
     s.src = 'https://malvo.io/widget.js';
     s.async = true;
-    s.onload = () => (w.MalvoConnect ? resolve(w.MalvoConnect) : reject(new Error('widget')));
+    s.onload = () => { if (w.MalvoConnect) resolve(w.MalvoConnect); else { loading = null; s.remove(); reject(new Error('widget')); } };
     s.onerror = () => { loading = null; reject(new Error('widget')); };
     document.head.appendChild(s);
   });

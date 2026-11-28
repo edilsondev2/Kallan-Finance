@@ -6,7 +6,7 @@ import { Button } from "@/components/ui/button";
 import { formatBRL } from "@/lib/format";
 import { inspectConnection } from "./open-finance.functions";
 
-const same = (a: number | null, b: number | null) => a !== null && b !== null && Math.abs(a - b) < 0.01;
+const same = (a: number | null, b: number | null) => (a === null && b === null) || (a !== null && b !== null && Math.abs(a - b) < 0.01);
 
 function Pair({ label, raw, stored, money = false }: { label: string; raw: number | null; stored: number | null; money?: boolean }) {
   const ok = same(raw, stored);

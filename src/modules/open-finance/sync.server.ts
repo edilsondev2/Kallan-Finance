@@ -13,7 +13,7 @@ const isConsentTerminated = (e: unknown) => e instanceof MalvoError && e.code ==
 const describe = (e: unknown) => (e instanceof MalvoError ? `HTTP ${e.status}${e.code ? ` ${e.code}` : ''}` : 'falha');
 
 /** Walks Malvo's `{ page, totalPages, results }` envelope. */
-async function pages<T>(path: string, max = 20): Promise<T[]> {
+async function pages<T>(path: string, max = 200): Promise<T[]> {
   const all: T[] = [];
   const sep = path.includes('?') ? '&' : '?';
   for (let page = 1; page <= max; page++) {
@@ -25,7 +25,7 @@ async function pages<T>(path: string, max = 20): Promise<T[]> {
 }
 
 /** GET /v2/transactions is cursor based: follow `next` (its `after` value is opaque) until it is null. */
-export async function transactionsOf(accountId: string, max = 20): Promise<MalvoTransaction[]> {
+export async function transactionsOf(accountId: string, max = 200): Promise<MalvoTransaction[]> {
   const all: MalvoTransaction[] = [];
   let after: string | null = null;
   for (let i = 0; i < max; i++) {
@@ -37,6 +37,9 @@ export async function transactionsOf(accountId: string, max = 20): Promise<Malvo
   }
   return all;
 }
+
+/** Keeps the last row per external id: a repeated id inside one upsert makes Postgres reject the whole batch. */
+const dedupe = <T extends { external_id?: string | null }>(rows: T[]): T[] => [...new Map(rows.map(r => [r.external_id ?? '', r])).values()];
 
 const ctxOf = (conn: ConnectionRef): Ctx => ({ userId: conn.user_id, connectionId: conn.id, institution: isTestConnection(conn) ? `${conn.institution_name} (teste)` : conn.institution_name, now: new Date() });
 
@@ -56,12 +59,13 @@ export async function syncConnection(conn: ConnectionRef): Promise<SyncSummary> 
     if (error) { console.error('[open-finance] sync save failed', what, error.code); throw new Error(`Não foi possível salvar ${what}.`); }
   };
 
-  const accounts = (await guard('contas', () => pages<MalvoAccount>(`/accounts?itemId=${conn.provider_item_id}`))) ?? [];
+  const fetched = await guard('contas', () => pages<MalvoAccount>(`/accounts?itemId=${conn.provider_item_id}`));
+  const accounts = fetched ?? [];
   const targets = new Map<string, { kind: 'bank' | 'card'; ourId: string }>();
 
   const bank = accounts.filter(a => !isCardAccount(a));
   if (bank.length) {
-    const { data, error } = await db.from('accounts').upsert(bank.map(a => mapBankAccount(a, ctx)), { onConflict: ON_CONFLICT }).select('id, external_id');
+    const { data, error } = await db.from('accounts').upsert(dedupe(bank.map(a => mapBankAccount(a, ctx))), { onConflict: ON_CONFLICT }).select('id, external_id');
     save('as contas', error);
     for (const r of data ?? []) if (r.external_id) targets.set(r.external_id, { kind: 'bank', ourId: r.id });
     sum.accounts = data?.length ?? 0;
@@ -69,7 +73,7 @@ export async function syncConnection(conn: ConnectionRef): Promise<SyncSummary> 
 
   const cards = accounts.filter(isCardAccount);
   if (cards.length) {
-    const { data, error } = await db.from('credit_cards').upsert(cards.map(a => mapCard(a, ctx)), { onConflict: ON_CONFLICT }).select('id, external_id');
+    const { data, error } = await db.from('credit_cards').upsert(dedupe(cards.map(a => mapCard(a, ctx))), { onConflict: ON_CONFLICT }).select('id, external_id');
     save('os cartões', error);
     for (const r of data ?? []) if (r.external_id) targets.set(r.external_id, { kind: 'card', ourId: r.id });
     sum.cards = data?.length ?? 0;
@@ -79,7 +83,7 @@ export async function syncConnection(conn: ConnectionRef): Promise<SyncSummary> 
       const bills = (await guard('faturas', () => pages<MalvoBill>(`/bills?accountId=${card.id}`))) ?? [];
       const rows = mapInvoices(card, bills, ourId, ctx);
       if (!rows.length) continue;
-      const res = await db.from('card_invoices').upsert(rows, { onConflict: ON_CONFLICT });
+      const res = await db.from('card_invoices').upsert(dedupe(rows), { onConflict: ON_CONFLICT });
       save('as faturas', res.error);
       sum.invoices += rows.length;
     }
@@ -89,7 +93,7 @@ export async function syncConnection(conn: ConnectionRef): Promise<SyncSummary> 
     const target = targets.get(a.id);
     if (!target) continue;
     const txs = await guard('movimentações', () => transactionsOf(a.id));
-    const rows = (txs ?? []).map(t => mapTransaction(t, target, ctx)).filter((r): r is NonNullable<typeof r> => r !== null);
+    const rows = dedupe((txs ?? []).map(t => mapTransaction(t, target, ctx)).filter((r): r is NonNullable<typeof r> => r !== null));
     for (let i = 0; i < rows.length; i += 500) {
       const res = await db.from('transactions').upsert(rows.slice(i, i + 500), { onConflict: ON_CONFLICT });
       save('as movimentações', res.error);
@@ -99,12 +103,13 @@ export async function syncConnection(conn: ConnectionRef): Promise<SyncSummary> 
 
   const inv = await guard('investimentos', () => pages<MalvoInvestment>(`/investments?itemId=${conn.provider_item_id}&pageSize=500`));
   if (inv?.length) {
-    const res = await db.from('investments').upsert(inv.map(i => mapInvestment(i, ctx)), { onConflict: ON_CONFLICT });
+    const res = await db.from('investments').upsert(dedupe(inv.map(i => mapInvestment(i, ctx))), { onConflict: ON_CONFLICT });
     save('os investimentos', res.error);
     sum.investments = inv.length;
   }
 
-  await db.from('of_connections').update({ last_sync_at: ctx.now.toISOString() }).eq('id', conn.id).eq('user_id', conn.user_id);
+  // A sync that could not even read the accounts must not look fresh.
+  if (fetched !== undefined) await db.from('of_connections').update({ last_sync_at: ctx.now.toISOString() }).eq('id', conn.id).eq('user_id', conn.user_id);
   return sum;
 }
 
@@ -117,14 +122,16 @@ export async function deleteConnectionData(conn: ConnectionRef): Promise<void> {
   ]);
   const accountIds = (acc.data ?? []).map(r => r.id);
   const cardIds = (crd.data ?? []).map(r => r.id);
-  if (accountIds.length) await db.from('transactions').delete().eq('user_id', conn.user_id).in('account_id', accountIds);
+  const ok = (r: { error: { code?: string } | null }) => { if (r.error) { console.error('[open-finance] delete failed', r.error.code); throw new Error('Não foi possível remover todos os dados importados.'); } };
+  if (acc.error || crd.error) throw new Error('Não foi possível ler os dados importados.');
+  if (accountIds.length) ok(await db.from('transactions').delete().eq('user_id', conn.user_id).in('account_id', accountIds));
   if (cardIds.length) {
-    await db.from('transactions').delete().eq('user_id', conn.user_id).in('card_id', cardIds);
-    await db.from('card_invoices').delete().eq('user_id', conn.user_id).in('card_id', cardIds);
+    ok(await db.from('transactions').delete().eq('user_id', conn.user_id).in('card_id', cardIds));
+    ok(await db.from('card_invoices').delete().eq('user_id', conn.user_id).in('card_id', cardIds));
   }
-  await db.from('investments').delete().eq('connection_id', conn.id).eq('user_id', conn.user_id);
-  if (accountIds.length) await db.from('accounts').delete().eq('user_id', conn.user_id).in('id', accountIds);
-  if (cardIds.length) await db.from('credit_cards').delete().eq('user_id', conn.user_id).in('id', cardIds);
+  ok(await db.from('investments').delete().eq('connection_id', conn.id).eq('user_id', conn.user_id));
+  if (accountIds.length) ok(await db.from('accounts').delete().eq('user_id', conn.user_id).in('id', accountIds));
+  if (cardIds.length) ok(await db.from('credit_cards').delete().eq('user_id', conn.user_id).in('id', cardIds));
 }
 
 export interface InspectAccount { kind: 'bank' | 'card'; name: string; type: string; subtype: string; number: string; currency: string; rawBalance: number | null; storedBalance: number | null; rawCreditLimit: number | null; storedCreditLimit: number | null; rawTransactions: number; storedTransactions: number; rawBills: number | null; storedInvoices: number | null }

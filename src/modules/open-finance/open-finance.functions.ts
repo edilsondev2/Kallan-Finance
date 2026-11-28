@@ -18,7 +18,7 @@ export const getInstitutionLogos = createServerFn({ method: 'GET' }).middleware(
     const { MalvoProvider } = await import('./malvo.server');
     for (const i of await new MalvoProvider().listInstitutions()) if (i.imageUrl) map[i.name.normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().toLowerCase()] = i.imageUrl;
     logoCache = { at: Date.now(), map };
-  } catch { /* logos are cosmetic; fall back to initials */ }
+  } catch { throw new Error('logos'); /* cosmetic: the client keeps initials and retries later */ }
   return map;
 });
 
@@ -50,7 +50,7 @@ export const createConnectToken = createServerFn({ method: 'POST' })
 
 const uuid = z.string().uuid();
 
-const CONN_COLS = 'id, user_id, provider, provider_item_id, institution_name';
+const CONN_COLS = 'id, user_id, provider, provider_item_id, institution_name, status';
 
 async function loadConnection(id: string, userId: string) {
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
@@ -79,6 +79,9 @@ export const registerConnection = createServerFn({ method: 'POST' })
       console.error('[open-finance] register rejected', { sandbox, owner, testMode: sandboxAllowed(), isSandbox: item.connector.isSandbox });
       throw new Error(`Conexão não pertence a esta conta (sandbox=${String(item.connector.isSandbox)}, dono=${owner}, modo teste=${sandboxAllowed() ? 'ligado' : 'desligado'}).`);
     }
+    // Never take over an item that is already stored for another account.
+    const existing = await supabaseAdmin.from('of_connections').select('user_id').eq('provider', sandbox ? 'malvo_sandbox' : 'malvo').eq('provider_item_id', item.id).maybeSingle();
+    if (existing.data && existing.data.user_id !== context.userId) throw new Error('Conexão não pertence a esta conta.');
     const { data: row, error } = await supabaseAdmin
       .from('of_connections')
       .upsert({ user_id: context.userId, provider: sandbox ? 'malvo_sandbox' : 'malvo', provider_item_id: item.id, institution_name: item.connector.name, status, status_detail: item.executionStatus ?? null, last_sync_at: item.lastUpdatedAt ?? null }, { onConflict: 'provider,provider_item_id' })
@@ -108,6 +111,7 @@ export const refreshConnection = createServerFn({ method: 'POST' })
     const { syncConnection, isTestConnection } = await import('./sync.server');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const conn = await loadConnection(data.connectionId, context.userId);
+    if (conn.status === 'revoked') throw new Error('Esta conexão foi revogada. Conecte a instituição de novo.');
     let patch: { status: 'revoked' | ReturnType<typeof mapItemStatus>; status_detail: string | null; last_sync_at?: string | null };
     try {
       const item = await new MalvoProvider().getItem(conn.provider_item_id);
