@@ -206,7 +206,7 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
   const ready = !finance.isLoading && !settings.isLoading;
   const resolved = useMemo(
     () => (finance.data ? selectFinanceData(finance.data, false) : null),
-    [finance.data, settings.data?.show_demo],
+    [finance.data],
   );
 
   const ask = useCallback(

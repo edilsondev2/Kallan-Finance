@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { isCardAccount, mapBankAccount, mapCard, mapInvestment, mapInvoices, mapTransaction, money, type Ctx, type MalvoAccount, type MalvoBill } from '@/modules/open-finance/sync';
+import { brDate, isCardAccount, mapBankAccount, mapCard, mapInvestment, mapInvoices, mapTransaction, money, type Ctx, type MalvoAccount, type MalvoBill } from '@/modules/open-finance/sync';
 
 const ctx: Ctx = { userId: 'u1', connectionId: 'c1', institution: 'Banco X (teste)', now: new Date('2026-11-27T12:00:00Z') };
 
@@ -68,5 +68,19 @@ describe('open finance mapping', () => {
   it('maps investment kinds and falls back to outro', () => {
     expect(mapInvestment({ id: 'i1', type: 'FIXED_INCOME', balance: 1000, amountOriginal: 900 }, ctx)).toMatchObject({ kind: 'renda_fixa', amount: 1000, invested_amount: 900 });
     expect(mapInvestment({ id: 'i2', type: 'WHATEVER', amount: 5 }, ctx).kind).toBe('outro');
+  });
+
+  it('skips pending transactions so they are not counted twice', () => {
+    expect(mapTransaction({ id: 'p', amount: 10, type: 'DEBIT', status: 'PENDING' }, { kind: 'bank', ourId: 'a' }, ctx)).toBeNull();
+    expect(mapTransaction({ id: 'q', amount: 10, type: 'DEBIT', status: 'POSTED' }, { kind: 'bank', ourId: 'a' }, ctx)).not.toBeNull();
+  });
+
+  it('turns the open invoice into paid when the card balance reaches zero', () => {
+    const card: MalvoAccount = { id: 'k1', type: 'CREDIT', balance: 0, creditData: { balanceDueDate: '2026-12-10' } };
+    expect(mapInvoices(card, [], 'card-id', ctx).find(r => r.external_id === 'k1:open')).toMatchObject({ status: 'paid', amount: 0 });
+  });
+
+  it('uses the Brazilian calendar day', () => {
+    expect(brDate(new Date('2026-11-27T01:30:00Z'))).toBe('2026-11-26');
   });
 });

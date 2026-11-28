@@ -37,12 +37,17 @@ export function Celebrate({ item }: { item: CelebrationItem | null }) {
   const [open, setOpen] = useState<CelebrationItem | null>(null);
 
   useEffect(() => {
-    if (!item) return undefined;
+    if (!item) return;
     setOpen(item);
     markSeen(item.id);
+  }, [item]);
+
+  // Own timer: it must survive `item` turning null once the celebration is marked as seen.
+  useEffect(() => {
+    if (!open) return undefined;
     const t = window.setTimeout(() => setOpen(null), 7000);
     return () => window.clearTimeout(t);
-  }, [item]);
+  }, [open]);
 
   if (!open) return null;
   return (

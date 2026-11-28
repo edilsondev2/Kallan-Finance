@@ -1,7 +1,6 @@
 import { queryOptions, useQuery, useSuspenseQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useUserId } from "@/modules/auth/auth-context";
-import { useSettings } from "@/modules/settings/queries";
 import { buildDemoData } from "@/modules/demo/demo-data";
 import type { FinanceData, FinanceMode } from "./types";
 import { getFinance } from "./finance.functions";
@@ -45,10 +44,8 @@ export function useFinanceData(): {
   refetch: () => void;
 } {
   const q = useRealFinanceData();
-  const settings = useSettings();
-  if (settings.isError) throw settings.error;
   const refetch = () => void q.refetch();
-  if (q.isLoading || settings.isLoading) return { mode: "empty", data: undefined, isLoading: true, isError: false, refetch };
+  if (q.isLoading) return { mode: "empty", data: undefined, isLoading: true, isError: false, refetch };
   if (q.isError || !q.data) return { mode: "empty", data: undefined, isLoading: false, isError: true, refetch };
   return { ...selectFinanceData(q.data, false), isLoading: false, isError: false, refetch };
 }

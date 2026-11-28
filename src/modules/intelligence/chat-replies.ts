@@ -48,7 +48,7 @@ export function buildReply(question: string, input: ReplyInput): Block[] {
   const m = (n: number) => (hidden ? "R$ ••••••" : formatBRL(n));
   const demoNote: Block[] = mode === "demo" ? [p("Estes valores são de demonstração.")] : [];
 
-  if (/^(oi|ola|opa|e ai|bom dia|boa tarde|boa noite)/.test(x)) {
+  if (/^(oi|ola|opa|e ai|bom dia|boa tarde|boa noite)\b/.test(x) && x.split(/\s+/).length <= 3) {
     return [p(`Olá${input.name ? `, ${input.name}` : ""}. Posso mostrar seus gastos, o que vence nos próximos dias ou como estão suas metas. O que prefere?`)];
   }
   if (input.failed) {
