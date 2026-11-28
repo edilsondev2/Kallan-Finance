@@ -1430,6 +1430,85 @@
   .k-composer input:focus-visible {
     outline: 0;
   }
+  /* voice capture: the composer becomes a live waveform; stopping (or a pause) sends the text */
+  .k-composer.listening {
+    border-color: color-mix(in srgb, var(--brand) 80%, var(--border-strong));
+    animation: k-voice-glow 1.6s ease-in-out infinite alternate;
+  }
+  @keyframes k-voice-glow {
+    from {
+      box-shadow:
+        0 0 0 3px color-mix(in srgb, var(--brand) 14%, transparent),
+        0 0 28px -8px color-mix(in srgb, var(--brand) 45%, transparent);
+    }
+    to {
+      box-shadow:
+        0 0 0 6px color-mix(in srgb, var(--brand) 22%, transparent),
+        0 0 46px -4px color-mix(in srgb, var(--brand) 70%, transparent);
+    }
+  }
+  .k-voice {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 0 4px;
+  }
+  .k-voice-bars {
+    flex: none;
+    height: 30px;
+    display: flex;
+    align-items: center;
+    gap: 3px;
+  }
+  .k-voice-bars i {
+    display: block;
+    width: 3px;
+    height: 100%;
+    border-radius: 3px;
+    background: linear-gradient(180deg, #d9ccff, #7c4dff);
+    transform: scaleY(0.2);
+    animation: k-voice-bar var(--d, 1s) ease-in-out infinite;
+    animation-delay: calc(var(--i, 0) * -90ms);
+  }
+  @keyframes k-voice-bar {
+    0%,
+    100% {
+      transform: scaleY(0.16);
+    }
+    50% {
+      transform: scaleY(1);
+    }
+  }
+  .k-voice-text {
+    flex: 1;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 15px;
+    color: var(--muted-foreground);
+    animation: k-up 0.4s ease backwards;
+  }
+  .k-voice-text b {
+    font-weight: 500;
+    color: var(--foreground);
+  }
+  .k-send.rec {
+    animation: k-rec 1.2s ease-in-out infinite;
+  }
+  .k-send.rec svg {
+    width: 16px;
+    height: 16px;
+    fill: currentColor;
+  }
+  @keyframes k-rec {
+    50% {
+      transform: scale(1.08);
+    }
+  }
   .k-composer input::placeholder {
     color: var(--subtle-foreground);
   }
@@ -2149,6 +2228,36 @@
   }
   .k-ai-orb[data-state="speaking"] .swirl {
     animation-duration: 3s;
+  }
+  .k-ai-orb[data-state="listening"]::before,
+  .k-ai-orb[data-state="listening"]::after {
+    content: "";
+    position: absolute;
+    inset: -4%;
+    border-radius: 50%;
+    border: 1.5px solid rgba(183, 156, 255, 0.75);
+    box-shadow: 0 0 18px rgba(124, 77, 255, 0.45);
+    pointer-events: none;
+    animation: k-ai-ripple 2.2s cubic-bezier(0.2, 0.6, 0.3, 1) infinite;
+  }
+  .k-ai-orb[data-state="listening"]::after {
+    animation-delay: 1.1s;
+  }
+  .k-ai-orb[data-state="listening"] .halo {
+    animation: k-ai-talk 0.7s ease-in-out infinite alternate;
+  }
+  .k-ai-orb[data-state="listening"].bare .glyph {
+    animation: k-ai-talk-core 0.7s ease-in-out infinite alternate;
+  }
+  @keyframes k-ai-ripple {
+    from {
+      transform: scale(0.92);
+      opacity: 0.9;
+    }
+    to {
+      transform: scale(2);
+      opacity: 0;
+    }
   }
   @keyframes k-ai-breathe {
     50% {
@@ -2945,6 +3054,11 @@
   }
   .k-cn-line i::after,
   .k-ai-orb i,
+  .k-ai-orb::before,
+  .k-ai-orb::after,
+  .k-voice-bars i,
+  .k-composer.listening,
+  .k-send.rec,
   .k-cele-burst,
   .k-hx-orb {
     display: none;
