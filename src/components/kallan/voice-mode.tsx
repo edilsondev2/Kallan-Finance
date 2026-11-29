@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Mic, Pause, X } from "lucide-react";
 import { toast } from "sonner";
 import { useSpeechInput, type SpeechError } from "@/lib/use-speech-input";
+import { playAudio, stopAudio } from "@/lib/tts-player";
+import { speakKallan } from "@/modules/intelligence/ai.functions";
 import { KallanOrb, type OrbState } from "./orb";
 
 export type VoiceBot = { id: number; text: string } | null;
@@ -19,12 +21,12 @@ const ERRORS: Record<SpeechError, string> = {
 const isTouch = () => typeof navigator !== "undefined" && (navigator.maxTouchPoints > 0 || /iPad|iPhone|iPod|Android/i.test(navigator.userAgent));
 
 /** Splits a reply into short sentences-chunks: long utterances get cut off by some browsers. */
-function chunk(text: string): string[] {
+function chunk(text: string, max = 170): string[] {
   const parts = text.match(/[^.!?\n]+[.!?]*/g)?.map((s) => s.trim()).filter(Boolean) ?? [text];
   const out: string[] = [];
   for (const p of parts) {
     const last = out[out.length - 1];
-    if (last && last.length + p.length < 170) out[out.length - 1] = `${last} ${p}`;
+    if (last && last.length + p.length < max) out[out.length - 1] = `${last} ${p}`;
     else out.push(p);
   }
   return out;
@@ -77,9 +79,9 @@ export function VoiceMode({ ask, thinkingLabel, lastBot, onClose }: { ask: (q: s
 
   const begin = useCallback(() => { setHint(""); setPhase("listening"); speechRef.current?.start(); }, [setPhase]);
 
-  const stopSpeaking = useCallback(() => { gen.current += 1; try { window.speechSynthesis?.cancel(); } catch { /* ignore */ } }, []);
+  const stopSpeaking = useCallback(() => { gen.current += 1; stopAudio(); try { window.speechSynthesis?.cancel(); } catch { /* ignore */ } }, []);
 
-  const speak = useCallback((text: string) => {
+  const speakBrowser = useCallback((text: string) => {
     const synth = typeof window !== "undefined" ? window.speechSynthesis : undefined;
     if (!synth) { begin(); return; }
     stopSpeaking();
@@ -101,10 +103,31 @@ export function VoiceMode({ ask, thinkingLabel, lastBot, onClose }: { ask: (q: s
     next();
   }, [begin, stopSpeaking]);
 
+  /** AI voice first (natural, expressive); the browser voice only if the AI voice is unavailable. */
+  const speak = useCallback((text: string) => {
+    stopSpeaking();
+    const my = gen.current;
+    const parts = chunk(text, 260).slice(0, 4);
+    const reqs = parts.map((p) => speakKallan({ data: { text: p } }).then((v) => ({ v }), () => ({ v: null })));
+    void (async () => {
+      let first = true;
+      for (const r of reqs) {
+        const { v } = await r;
+        if (gen.current !== my) return;
+        if (!v) { if (first) { speakBrowser(text); return; } break; }
+        first = false;
+        const ok = await playAudio(v.audio, v.mime);
+        if (gen.current !== my) return;
+        if (!ok) break;
+      }
+      if (gen.current === my && phaseRef.current === "speaking") begin();
+    })();
+  }, [begin, speakBrowser, stopSpeaking]);
+
   // First turn: start listening as soon as the screen opens.
   useEffect(() => {
     begin();
-    return () => { gen.current += 1; try { window.speechSynthesis?.cancel(); } catch { /* ignore */ } };
+    return () => { gen.current += 1; stopAudio(); try { window.speechSynthesis?.cancel(); } catch { /* ignore */ } };
   }, [begin]);
 
   // A new answer arrived while we were waiting for it: say it out loud.
@@ -179,6 +202,7 @@ export function VoiceMode({ ask, thinkingLabel, lastBot, onClose }: { ask: (q: s
         </button>
         <p className="k-vm-status" role="status" aria-live="polite">{status}</p>
         <p key={phase} className="k-vm-text">{caption}</p>
+        <p className="k-vm-ai">Voz gerada por IA</p>
       </div>
       <div className="k-vm-foot">
         <button type="button" className="k-vm-ctl" onClick={togglePause} aria-label={phase === "paused" ? "Retomar conversa" : "Pausar conversa"}>
