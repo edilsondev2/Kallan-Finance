@@ -3445,3 +3445,13 @@ a[class*="k-"] {
     animation: none !important;
   }
 }
+
+/* connect screen: always scrollable, even on iOS, and never trapped by an animated ancestor */
+.k-cn {
+  height: 100dvh;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
+}

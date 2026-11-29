@@ -69,12 +69,14 @@ export function ConnectFlow({ onClose }: { onClose: () => void }) {
   useEffect(() => {
     const prev = document.body.style.overflow;
     document.body.style.overflow = "hidden";
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && back();
-    document.addEventListener("keydown", onKey);
     return () => {
       document.body.style.overflow = prev;
-      document.removeEventListener("keydown", onKey);
     };
+  }, []);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && back();
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
   });
 
   async function verify(itemId: string) {
@@ -120,7 +122,7 @@ export function ConnectFlow({ onClose }: { onClose: () => void }) {
   const stepIndex = step === "bank" ? 0 : step === "review" ? 1 : 2;
   const sheetLabel = { review: "Conectar conta", authorizing: "Aguardando autorização", verifying: "Verificando conexão", done: "Conexão registrada", failed: "Falha na conexão", bank: "" }[step];
 
-  return (
+  return createPortal(
     <div className="k-cn" role="dialog" aria-modal="true" aria-label="Conectar instituição">
       <div className="k-px" aria-hidden="true" />
       <div className="k-cn-col">
@@ -276,6 +278,7 @@ export function ConnectFlow({ onClose }: { onClose: () => void }) {
         </div>,
         document.body,
       )}
-    </div>
+    </div>,
+    document.body,
   );
 }
