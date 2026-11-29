@@ -508,9 +508,9 @@
 .k-welcome-photos, .k-welcome-grade, .k-welcome-shade { position: absolute; inset: 0; z-index: -1; }
 .k-welcome-photo { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 0; transform: scale(1.06); transition: opacity .8s ease, transform 7s ease-out; }
 .k-welcome-photo.is-active { opacity: 1; transform: scale(1); }
-.k-welcome-photo.portrait { object-position: 50% 22%; }
-.k-welcome-photo.business { object-position: 38% 32%; }
-.k-welcome-photo.together { object-position: 48% 35%; }
+.k-welcome-photo.portrait { object-position: 50% 20%; }
+.k-welcome-photo.business { object-position: 50% 30%; }
+.k-welcome-photo.together { object-position: 50% 32%; }
 /* Violet grade: pulls any photo toward the brand without hiding the people. */
 .k-welcome-grade { background: #6d3ff2; mix-blend-mode: color; opacity: .32; }
 .k-welcome-shade { background: linear-gradient(180deg, rgba(12,6,28,.78) 0%, rgba(12,6,28,.32) 30%, rgba(12,6,28,0) 48%, rgba(12,6,28,.55) 76%, rgba(12,6,28,.92) 100%); }

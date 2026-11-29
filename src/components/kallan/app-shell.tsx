@@ -9,6 +9,7 @@ import { KallanGlyph } from "./logo";
 import { KallanChatProvider, useKallanChat } from "./kallan-chat";
 import { MORE_NAV, PRIMARY_NAV } from "./nav-config";
 import { WelcomeCarousel } from "@/modules/auth/welcome-carousel";
+import { useLaunchSplash } from "./launch-splash";
 
 function isActive(pathname: string, to: string) {
   return pathname === to || pathname.startsWith(to + "/");
@@ -138,54 +139,27 @@ function TabBar() {
 }
 
 /**
- * Returning clients: cover first (they enter deliberately), then the dark K splash with the violet haze, then the app.
+ * Returning clients: the cover shows first and they enter deliberately.
+ * The K animation that follows is the root-level launch splash, shared with the public entry.
  * The cover is skipped for the rest of the browser session once they have entered.
  */
 function Intro() {
-  const [phase, setPhase] = useState<"off" | "cover" | "splash" | "out">("off");
+  const [open, setOpen] = useState(false);
+  const { launch } = useLaunchSplash();
 
   useEffect(() => {
     try {
-      const seen = sessionStorage.getItem("kf-intro");
-      // "splash": the public cover already collected the tap, so go straight to the K animation.
-      if (seen === "splash") {
-        sessionStorage.setItem("kf-intro", "1");
-        if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) setPhase("splash");
-      } else if (!seen) setPhase("cover");
+      if (!sessionStorage.getItem("kf-intro")) setOpen(true);
     } catch { /* no persistent browser storage */ }
   }, []);
 
-  function enter() {
-    try { sessionStorage.setItem("kf-intro", "1"); } catch { /* ignore */ }
-    setPhase(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "off" : "splash");
-  }
-
-  useEffect(() => {
-    if (phase === "splash") {
-      const t = window.setTimeout(() => setPhase("out"), 2400);
-      return () => window.clearTimeout(t);
-    }
-    if (phase === "out") {
-      const t = window.setTimeout(() => setPhase("off"), 600);
-      return () => window.clearTimeout(t);
-    }
-    return undefined;
-  }, [phase]);
-
-  if (phase === "off") return null;
-  if (phase === "cover") {
-    return <div className="k-welcome-return" role="dialog" aria-modal="true" aria-label="Bem-vindo de volta">
-      <WelcomeCarousel onContinue={enter} />
-    </div>;
-  }
+  if (!open) return null;
   return (
-    <div className={cn("k-intro", phase === "out" && "out")} aria-hidden="true" onClick={() => setPhase("out")}>
-      <div className="k-px" />
-      <span className="k-mark big">
-        <KallanGlyph animated />
-      </span>
-      <div className="k-intro-name">KALLAN</div>
-      <div className="k-intro-sub">Seu dinheiro, em um só lugar</div>
+    <div className="k-welcome-return" role="dialog" aria-modal="true" aria-label="Bem-vindo de volta">
+      <WelcomeCarousel onContinue={() => {
+        try { sessionStorage.setItem("kf-intro", "1"); } catch { /* ignore */ }
+        launch(() => setOpen(false));
+      }} />
     </div>
   );
 }

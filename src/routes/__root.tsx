@@ -15,6 +15,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { Toaster } from "@/components/ui/sonner";
 import { AuthProvider } from "@/modules/auth/auth-context";
 import { KallanMark } from "@/components/kallan/logo";
+import { LaunchSplashProvider } from "@/components/kallan/launch-splash";
 
 function NotFoundComponent() {
   return (
@@ -135,8 +136,10 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
-        <Outlet />
-        <Toaster />
+        <LaunchSplashProvider>
+          <Outlet />
+          <Toaster />
+        </LaunchSplashProvider>
       </AuthProvider>
     </QueryClientProvider>
   );

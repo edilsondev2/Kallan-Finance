@@ -2,9 +2,9 @@ import { useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { KallanGlyph } from '@/components/kallan/logo';
-import portrait from '@/assets/welcome-professional.jpg.asset.json';
-import business from '@/assets/welcome-business.jpg.asset.json';
-import together from '@/assets/welcome-together.jpg.asset.json';
+import portrait from '@/assets/welcome-founder.jpg.asset.json';
+import business from '@/assets/welcome-partners.jpg.asset.json';
+import together from '@/assets/welcome-community.jpg.asset.json';
 
 /** Three full-bleed photos. To swap a photo, change its import above (keep people in dark violet tones to match the brand). */
 const slides = [
