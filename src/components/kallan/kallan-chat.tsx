@@ -293,7 +293,8 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
           const r = await askKallan({ data: { messages: history, name, voice: viaVoice, hidden } });
           blocks = textToBlocks(r.text);
           if (!blocks.length) throw new Error("empty");
-        } catch {
+        } catch (e) {
+          if (e instanceof Error && /OpenAI|configurada/.test(e.message)) toast(`${e.message} Respondendo só com os números do app.`);
           // No key yet, no network or a limit: the local, number-only answer keeps the conversation going.
           blocks = buildReply(q, { data: resolved?.data ?? null, mode: resolved?.mode ?? "empty", now: new Date(), hidden, name, failed: finance.isError });
         }

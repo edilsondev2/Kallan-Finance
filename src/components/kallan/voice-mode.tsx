@@ -108,13 +108,13 @@ export function VoiceMode({ ask, thinkingLabel, lastBot, onClose }: { ask: (q: s
     stopSpeaking();
     const my = gen.current;
     const parts = chunk(text, 260).slice(0, 4);
-    const reqs = parts.map((p) => speakKallan({ data: { text: p } }).then((v) => ({ v }), () => ({ v: null })));
+    const reqs = parts.map((p) => speakKallan({ data: { text: p } }).then((v) => ({ v, err: "" }), (e: unknown) => ({ v: null, err: e instanceof Error ? e.message : "erro" })));
     void (async () => {
       let first = true;
       for (const r of reqs) {
-        const { v } = await r;
+        const { v, err } = await r;
         if (gen.current !== my) return;
-        if (!v) { if (first) { speakBrowser(text); return; } break; }
+        if (!v) { if (first) { toast(`${err} Usando a voz do aparelho.`); speakBrowser(text); return; } break; }
         first = false;
         const ok = await playAudio(v.audio, v.mime);
         if (gen.current !== my) return;
