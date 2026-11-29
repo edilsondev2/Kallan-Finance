@@ -77,7 +77,7 @@ export async function chatCompletion(messages: { role: 'system' | 'user' | 'assi
     body: JSON.stringify({ model: chatModel(), messages, max_completion_tokens: maxTokens }),
     signal: AbortSignal.timeout(25000),
   });
-  if (!res.ok) { console.error('openai chat failed', res.status); throw new Error('A Kallan não conseguiu responder agora. Tente de novo.'); }
+  if (!res.ok) { const detail = (await res.text().catch(() => '')).slice(0, 300); console.error('openai chat failed', res.status, detail); throw new Error(`A Kallan não conseguiu responder (OpenAI ${res.status}${res.status === 401 ? ': chave recusada' : res.status === 404 || res.status === 400 ? ': modelo não aceito' : res.status === 429 ? ': limite ou saldo' : ''}).`); }
   const json = (await res.json()) as { choices?: { message?: { content?: string | null } }[] };
   const text = json.choices?.[0]?.message?.content?.trim();
   if (!text) throw new Error('A Kallan não conseguiu responder agora. Tente de novo.');
@@ -98,6 +98,10 @@ export async function synthesize(text: string): Promise<{ audio: string; mime: s
     body: JSON.stringify({ model: ttsModel(), voice: ttsVoice(), input: text, instructions: VOICE_STYLE, response_format: 'mp3' }),
     signal: AbortSignal.timeout(25000),
   });
-  if (!res.ok) { console.error('openai tts failed', res.status); throw new Error('Não consegui gerar a voz agora.'); }
-  return { audio: Buffer.from(await res.arrayBuffer()).toString('base64'), mime: 'audio/mpeg' };
+  if (!res.ok) { const detail = (await res.text().catch(() => '')).slice(0, 300); console.error('openai tts failed', res.status, detail); throw new Error(`Voz indisponível (OpenAI ${res.status}${res.status === 401 ? ': chave recusada' : res.status === 404 || res.status === 400 ? ': modelo/voz não aceito' : res.status === 429 ? ': limite ou saldo' : ''}).`); }
+  // btoa in chunks: works on Workers runtimes that have no Node Buffer.
+  const bytes = new Uint8Array(await res.arrayBuffer());
+  let bin = '';
+  for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return { audio: btoa(bin), mime: 'audio/mpeg' };
 }
