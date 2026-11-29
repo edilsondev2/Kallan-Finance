@@ -2,15 +2,15 @@ import { useRef, useState } from 'react';
 import { ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { KallanGlyph } from '@/components/kallan/logo';
-import portrait from '@/assets/welcome-founder.jpg.asset.json';
-import business from '@/assets/welcome-partners.jpg.asset.json';
-import together from '@/assets/welcome-community.jpg.asset.json';
+import portrait from '@/assets/welcome-shopping.jpg.asset.json';
+import business from '@/assets/welcome-florist.jpg.asset.json';
+import together from '@/assets/welcome-cafe.jpg.asset.json';
 
-/** Three full-bleed photos. To swap a photo, change its import above (keep people in dark violet tones to match the brand). */
+/** Natural-light lifestyle scenes shared by the public entry and return cover. */
 const slides = [
-  { image: portrait.url, alt: 'Mulher sorrindo em um ambiente de trabalho', title: 'Seu dinheiro organizado, sem complicação', position: 'portrait' },
-  { image: business.url, alt: 'Duas empreendedoras planejando juntas', title: 'Conecte seus bancos e veja tudo em um só lugar', position: 'business' },
-  { image: together.url, alt: 'Pessoas trabalhando e trocando ideias', title: 'Entenda seus gastos com a Kallan Intelligence', position: 'together' },
+  { image: portrait.url, alt: 'Homem caminhando com suas compras em uma rua de comércio local', title: 'Seu dinheiro organizado, sem complicação', position: 'portrait' },
+  { image: business.url, alt: 'Empreendedora com um buquê na entrada da sua floricultura', title: 'Conecte seus bancos e veja tudo em um só lugar', position: 'business' },
+  { image: together.url, alt: 'Mulher consultando o celular durante uma pausa em um café de bairro', title: 'Entenda seus gastos com a Kallan Intelligence', position: 'together' },
 ] as const;
 
 /**
@@ -29,7 +29,6 @@ export function WelcomeCarousel({ action, secondary, onContinue }: { action?: Re
     onTouchEnd={e => { const x = e.changedTouches[0]?.clientX; if (start.current !== null && x !== undefined && Math.abs(x - start.current) > 55) move(x < start.current ? 1 : -1); start.current = null; }}
     onKeyDown={e => { if (e.key === 'ArrowRight') move(1); if (e.key === 'ArrowLeft') move(-1); }}>
     <div className="k-welcome-photos" aria-hidden="true">{slides.map((s, i) => <img key={s.image} src={s.image} alt="" className={`k-welcome-photo ${s.position} ${i === active ? 'is-active' : ''}`} fetchPriority={i === 0 ? 'high' : 'auto'} />)}</div>
-    <div className="k-welcome-grade" aria-hidden="true" />
     <div className="k-welcome-shade" aria-hidden="true" />
     <div className="k-welcome-inner">
       <div className="k-welcome-bars" aria-hidden="true">{slides.map((s, i) => <span key={s.image} className={`k-welcome-bar ${i < active ? 'done' : ''} ${i === active ? 'is-active' : ''}`}><i key={i === active ? `a${active}` : `i${i}`} onAnimationEnd={i === active ? () => move(1) : undefined} /></span>)}</div>

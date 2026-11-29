@@ -16,3 +16,4 @@
 - [x] Tela de retorno — carrossel com 3 fotografias reais na entrada e retorno de sessão; fotos, acesso ao login, entrada autenticada e ausência de cortes verificados em celular/computador.
 - [x] Tela de abertura — a tela preta com o K no meio volta a aparecer ao tocar em "Acessar conta", na entrada pública e no retorno ao app; verificada em celular com sessão autenticada.
 - [x] Fotos do carrossel — 3 fotografias novas (retrato, duas empreendedoras, grupo de pessoas) publicadas e trocadas no carrossel; fotos carregam e o título fica legível em celular.
+- [x] Revisão das fotos pela referência — cenas de compras, floricultura e café com luz natural; removido o filtro violeta, preservados os textos e a abertura com o K.
