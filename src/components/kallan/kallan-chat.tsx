@@ -1,7 +1,7 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUp, Briefcase, Check, ChevronRight, Clock, Landmark, Mic, Plus, Receipt, Settings, Sparkles, Square, Users, X } from "lucide-react";
+import { ArrowUp, AudioLines, Briefcase, Check, ChevronRight, Clock, Landmark, Mic, Plus, Receipt, Settings, Sparkles, Square, Users, X } from "lucide-react";
 import { useSpeechInput, type SpeechError } from "@/lib/use-speech-input";
 import { toast } from "sonner";
 import { useUserId } from "@/modules/auth/auth-context";
@@ -11,6 +11,7 @@ import { buildReply, SUGGESTIONS, type Block, type MiniRow } from "@/modules/int
 import { firstName } from "@/lib/format";
 import { CategoryIcon } from "./category-icon";
 import { KallanOrb, type OrbState } from "./orb";
+import { VoiceMode, type VoiceBot } from "./voice-mode";
 import { useTypewriter } from "@/lib/use-typewriter";
 import { cn } from "@/lib/utils";
 
@@ -135,6 +136,19 @@ function textLength(blocks: Block[]): number {
   return n;
 }
 
+/** Plain text of a reply for text-to-speech (no emoji, amounts read as reais). */
+function speechText(blocks: Block[]): string {
+  const t = blocks
+    .filter((b): b is Extract<Block, { kind: "p" }> => b.kind === "p")
+    .map((b) => b.parts.map((p) => (typeof p === "string" ? p : p.b)).join(""))
+    .join(" ")
+    .replace(/[\u{1F300}-\u{1FAFF}\u2600-\u27BF]/gu, "")
+    .replace(/R\$\s?([\d.]+(?:,\d{1,2})?)/g, "$1 reais")
+    .replace(/\s+/g, " ")
+    .trim();
+  return t || "Pronto, deixei os detalhes na tela.";
+}
+
 function Blocks({ blocks, onAsk, onNavigate, limit = Infinity }: { blocks: Block[]; onAsk: (q: string) => void; onNavigate: () => void; limit?: number }) {
   const total = textLength(blocks);
   let budget = limit;
@@ -227,6 +241,7 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
   const typing = think !== null;
   const [speakingId, setSpeakingId] = useState<number | null>(null);
   const [sheet, setSheet] = useState<null | "menu" | "history">(null);
+  const [vm, setVm] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const timers = useRef<number[]>([]);
@@ -284,7 +299,8 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (sheet) setSheet(null);
+      if (vm) setVm(false);
+      else if (sheet) setSheet(null);
       else onClose();
     };
     document.addEventListener("keydown", onKey);
@@ -293,7 +309,7 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
       document.body.style.overflow = prev;
       document.removeEventListener("keydown", onKey);
     };
-  }, [sheet, onClose]);
+  }, [sheet, vm, onClose]);
 
   useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
 
@@ -307,6 +323,16 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
     onFinal: (t) => ask(t.slice(0, 200)),
     onError: (e) => toast(VOICE_ERRORS[e]),
   });
+
+  const lastMsg = messages[messages.length - 1];
+  const lastBot = useMemo<VoiceBot>(() => (lastMsg && lastMsg.role === "bot" ? { id: lastMsg.id, text: speechText(lastMsg.blocks ?? []) } : null), [lastMsg]);
+  const thinkingLabel = think ? (think.steps[Math.min(think.done, think.steps.length - 1)] ?? null) : null;
+  function openVoiceMode() {
+    if (!voice.supported) { toast(VOICE_ERRORS.unsupported); return; }
+    // Browsers only let a page talk after a tap: "prime" the speech engine here, in the tap itself.
+    try { window.speechSynthesis?.speak(new SpeechSynthesisUtterance("")); } catch { /* ignore */ }
+    setVm(true);
+  }
 
   const started = messages.length > 0;
   const orbState: OrbState = voice.listening ? "listening" : typing ? "thinking" : speakingId !== null ? "speaking" : "idle";
@@ -451,6 +477,11 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
                 maxLength={200}
               />
             )}
+            {!voice.listening && !text.trim() && (
+              <button type="button" className="k-cbtn k-vmbtn" onClick={openVoiceMode} aria-label="Conversar por voz">
+                <AudioLines />
+              </button>
+            )}
             <button type="submit" className={cn("k-send", voice.listening && "rec")} aria-label={voice.listening ? "Parar e enviar" : text.trim() ? "Enviar mensagem" : "Falar por voz"}>
               {voice.listening ? <Square /> : text.trim() ? <ArrowUp /> : <Mic />}
             </button>
@@ -458,6 +489,8 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
           <p className="k-chat-note">As respostas usam só os números do seu app. A IA conversacional chega na próxima etapa.</p>
         </div>
       </div>
+
+      {vm && <VoiceMode ask={ask} thinkingLabel={thinkingLabel} lastBot={lastBot} onClose={() => setVm(false)} />}
 
       {sheet && (
         <div
