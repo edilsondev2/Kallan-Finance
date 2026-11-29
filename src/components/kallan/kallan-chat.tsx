@@ -14,7 +14,6 @@ import { KallanOrb, type OrbState } from "./orb";
 import { useTypewriter } from "@/lib/use-typewriter";
 import { cn } from "@/lib/utils";
 
-const VOICE_BARS = Array.from({ length: 24 }, (_, i) => 0.75 + ((i * 37) % 7) * 0.09);
 const VOICE_ERRORS: Record<SpeechError, string> = {
   denied: "Permita o uso do microfone nas configurações do navegador para falar com a Kallan.",
   "no-speech": "Não consegui ouvir. Toque no microfone e tente de novo.",
@@ -411,11 +410,7 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
             )}
             {voice.listening ? (
               <div className="k-voice" role="status" aria-live="polite">
-                <span className="k-voice-bars" aria-hidden="true">
-                  {VOICE_BARS.map((d, i) => (
-                    <i key={i} style={{ "--i": i, "--d": `${d}s` } as CSSProperties} />
-                  ))}
-                </span>
+                <span className="k-voice-orb" aria-hidden="true"><i /><i /></span>
                 <span className="k-voice-text">{voice.interim ? <b>{voice.interim}</b> : "Ouvindo… pode falar"}</span>
               </div>
             ) : (

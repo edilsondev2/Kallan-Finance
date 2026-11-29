@@ -10,8 +10,8 @@ export const getRouter = () => {
     routeTree,
     context: { queryClient },
     scrollRestoration: true,
-    // Smooth cross-screen animation where the browser supports the View Transitions API.
-    defaultViewTransition: true,
+    // Screen entrance is a light CSS animation on .k-page; View Transitions froze taps while snapshotting.
+    defaultPreload: "intent",
     // Lets Query own freshness; set caching defaults on the QueryClient, not the router.
     defaultPreloadStaleTime: 0,
   });
