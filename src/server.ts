@@ -50,7 +50,7 @@ const SECURITY_HEADERS: Record<string, string> = {
   "x-content-type-options": "nosniff",
   "referrer-policy": "strict-origin-when-cross-origin",
   "strict-transport-security": "max-age=31536000; includeSubDomains",
-  "permissions-policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=()",
+  "permissions-policy": "camera=(), microphone=(self), geolocation=(), payment=(), usb=()",
   "cross-origin-opener-policy": "same-origin-allow-popups",
   // Clickjacking, <base>/<object> injection and form hijacking. Embedding is allowed only for the app itself and the Lovable editor preview.
   "content-security-policy": "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self' https://*.lovable.app https://*.lovable.dev https://*.lovableproject.com",
