@@ -168,8 +168,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   // The page container is keyed by the path that is actually on screen. `useLocation()` already holds the NEXT path while the
   // destination loads, which remounted the old page (the home "reloaded") before the new one appeared.
   const shownPath = useRouterState({ select: (st) => st.resolvedLocation?.pathname ?? st.location.pathname });
+  const navigating = useRouterState({ select: (st) => st.status === "pending" });
   return (
     <KallanChatProvider>
+      {navigating && <div className="k-nav-bar" aria-hidden="true" />}
       <div className="k-aurora" aria-hidden="true" />
       <div className="k-shell">
         <Rail />
