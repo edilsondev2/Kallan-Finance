@@ -1,4 +1,4 @@
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate, useRouter } from '@tanstack/react-router';
 import { ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { useAuth } from './auth-context';
@@ -8,15 +8,15 @@ import { useLaunchSplash } from '@/components/kallan/launch-splash';
 export function WelcomePage() {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const router = useRouter();
   const { launch } = useLaunchSplash();
 
   const open = () => {
     // Entering dismisses the return cover for the rest of this browser session.
     try { sessionStorage.setItem('kf-intro', '1'); } catch { /* no persistent browser storage */ }
-    launch(() => {
-      if (user) void navigate({ to: '/inicio' });
-      else void navigate({ to: '/auth', search: { mode: 'entrar' } });
-    });
+    // Load the destination while the K is playing, so the screen is ready when the animation fades.
+    if (user) void router.preloadRoute({ to: '/inicio' }).catch(() => undefined);
+    launch(() => (user ? navigate({ to: '/inicio' }) : navigate({ to: '/auth', search: { mode: 'entrar' } })));
   };
 
   return <WelcomeCarousel

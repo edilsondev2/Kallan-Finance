@@ -16,12 +16,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let lastUserId: string | null = null;
+    let first = true;
     const { data: sub } = supabase.auth.onAuthStateChange((event, session) => {
       setState({ session, user: session?.user ?? null, ready: true });
       const id = session?.user?.id ?? null;
       // Some auth-js versions re-emit SIGNED_IN when the tab regains focus: only react when the user actually changed.
       const changed = id !== lastUserId;
       lastUserId = id;
+      // The very first event only restores the stored session: nothing is loaded yet, so invalidating would just reload the home right after it appears.
+      if (first) { first = false; return; }
       if (event === "SIGNED_IN" && !changed) return;
       if (event !== "SIGNED_IN" && event !== "SIGNED_OUT" && event !== "USER_UPDATED") return;
       void router.invalidate();
