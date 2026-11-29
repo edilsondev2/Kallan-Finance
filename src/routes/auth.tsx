@@ -32,7 +32,7 @@ export const Route = createFileRoute("/auth")({
 const emailSchema = z.string().trim().email("Digite um e-mail válido").max(255);
 const passwordSchema = z
   .string()
-  .min(8, "A senha precisa ter pelo menos 8 caracteres")
+  .min(10, "A senha precisa ter pelo menos 10 caracteres")
   .max(72, "Senha muito longa")
   .regex(/[A-Za-z]/, "Inclua pelo menos uma letra")
   .regex(/[0-9]/, "Inclua pelo menos um número");
@@ -230,7 +230,7 @@ function AuthPage() {
                         id="password"
                         label="Senha"
                         error={errors["password"]}
-                        hint={view === "criar" ? "Mínimo de 8 caracteres, com letras e números." : undefined}
+                        hint={view === "criar" ? "Mínimo de 10 caracteres, com letras e números." : undefined}
                         extra={
                           view === "entrar" ? (
                             <button type="button" onClick={() => setView("recuperar")} className="text-xs text-brand hover:underline">

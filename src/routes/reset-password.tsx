@@ -27,7 +27,7 @@ export const Route = createFileRoute("/reset-password")({
 
 const schema = z
   .string()
-  .min(8, "A senha precisa ter pelo menos 8 caracteres")
+  .min(10, "A senha precisa ter pelo menos 10 caracteres")
   .max(72)
   .regex(/[A-Za-z]/, "Inclua pelo menos uma letra")
   .regex(/[0-9]/, "Inclua pelo menos um número");

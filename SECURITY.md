@@ -29,3 +29,10 @@
 - Permissions-Policy agora libera só `microphone=(self)` (voz da IA); câmera, geolocalização e pagamento seguem bloqueados.
 - Pendentes no Supabase Auth: confirmação de e-mail, proteção de senha vazada, senha mínima 10+, limites de tentativas e CAPTCHA.
 - Remover `OPEN_FINANCE_SANDBOX` em produção; rotacionar chaves se algum dia vazarem em chat/log.
+
+## LGPD (implementado)
+- Configurações → "Baixar meus dados": exporta em JSON tudo que pertence à pessoa (sem tokens/identificadores do provedor).
+- Configurações → "Excluir minha conta": revoga consentimentos na Malvo, apaga arquivos do bucket `media`, todas as linhas por usuário e o login (`auth.admin.deleteUser`). Exige digitar EXCLUIR; limitado a 3 tentativas/10 min.
+- `profiles` segue legível a usuários logados porque a Comunidade existe (bloqueios respeitados pela migração 0003).
+- Senha nova: mínimo de 10 caracteres no app (reforçar também no painel do Supabase Auth).
+- Falta: política de privacidade e termos (texto jurídico, a definir com vocês).

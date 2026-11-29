@@ -1,0 +1,75 @@
+import { createServerFn } from '@tanstack/react-start';
+import { z } from 'zod';
+import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
+
+/** Tables the person owns, by the column that points at them (LGPD: export and erasure). */
+const OWNED: [string, string][] = [
+  ['profiles', 'id'], ['user_settings', 'user_id'], ['accounts', 'user_id'], ['balance_snapshots', 'user_id'], ['credit_cards', 'user_id'],
+  ['card_invoices', 'user_id'], ['investments', 'user_id'], ['categories', 'user_id'], ['transactions', 'user_id'], ['goals', 'user_id'],
+  ['goal_contributions', 'user_id'], ['notifications', 'user_id'], ['ai_conversations', 'user_id'], ['ai_messages', 'user_id'],
+  ['diagnostics', 'user_id'], ['action_plans', 'user_id'], ['action_plan_steps', 'user_id'], ['businesses', 'owner_id'], ['business_entries', 'user_id'],
+  ['posts', 'author_id'], ['post_comments', 'author_id'], ['post_reactions', 'user_id'], ['events', 'author_id'], ['of_consents', 'user_id'],
+];
+/** Provider identifiers and tokens never leave the server: only what the person can already see. */
+const CONNECTION_COLUMNS = 'id, provider, institution_name, status, last_sync_at, created_at';
+/** Delete children before parents; profiles last so community rows cascade cleanly. */
+const ERASE: [string, string][] = [
+  ['action_plan_steps', 'user_id'], ['action_plans', 'user_id'], ['diagnostics', 'user_id'], ['ai_messages', 'user_id'], ['ai_conversations', 'user_id'],
+  ['goal_contributions', 'user_id'], ['goals', 'user_id'], ['business_entries', 'user_id'], ['transactions', 'user_id'], ['card_invoices', 'user_id'],
+  ['credit_cards', 'user_id'], ['balance_snapshots', 'user_id'], ['accounts', 'user_id'], ['investments', 'user_id'], ['of_consents', 'user_id'],
+  ['of_connections', 'user_id'], ['categories', 'user_id'], ['notifications', 'user_id'], ['reports', 'reporter_id'], ['user_roles', 'user_id'],
+  ['user_settings', 'user_id'], ['audit_logs', 'user_id'],
+];
+
+export const exportMyData = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
+  (await import('@/lib/rate-limit.server')).rateLimit(`exportMyData:${context.userId}`, 3, 60000);
+  const db = context.supabase as unknown as { from: (t: string) => { select: (c: string) => { eq: (k: string, v: string) => { limit: (n: number) => Promise<{ data: unknown[] | null; error: unknown }> } } } };
+  const out: Record<string, unknown> = { exported_at: new Date().toISOString(), user_id: context.userId };
+  for (const [table, col] of OWNED) {
+    const r = await db.from(table).select('*').eq(col, context.userId).limit(50000);
+    if (r.error) throw new Error('Não foi possível reunir todos os seus dados. Tente novamente.');
+    out[table] = r.data ?? [];
+  }
+  const c = await db.from('of_connections').select(CONNECTION_COLUMNS).eq('user_id', context.userId).limit(500);
+  if (c.error) throw new Error('Não foi possível reunir suas conexões.');
+  out['of_connections'] = c.data ?? [];
+  return out;
+});
+
+export const deleteMyAccount = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ confirm: z.literal('EXCLUIR') }).parse(d))
+  .handler(async ({ context }) => {
+    (await import('@/lib/rate-limit.server')).rateLimit(`deleteMyAccount:${context.userId}`, 3, 600000);
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const uid = context.userId;
+    // 1. End bank consents at the provider (best effort: a failure must not trap the person's right to erasure).
+    try {
+      const { MalvoProvider } = await import('./../open-finance/malvo.server');
+      const conns = await supabaseAdmin.from('of_connections').select('provider_item_id').eq('user_id', uid);
+      const p = new MalvoProvider();
+      for (const c of conns.data ?? []) if (c.provider_item_id) { try { await p.revokeConsent(c.provider_item_id); } catch { /* already gone */ } }
+    } catch { /* provider not configured */ }
+    // 2. Files in the private media bucket.
+    try {
+      const listed = await supabaseAdmin.storage.from('media').list(uid, { limit: 1000 });
+      const paths: string[] = [];
+      for (const f of listed.data ?? []) {
+        if (f.id) paths.push(`${uid}/${f.name}`);
+        else { const sub = await supabaseAdmin.storage.from('media').list(`${uid}/${f.name}`, { limit: 1000 }); for (const s of sub.data ?? []) paths.push(`${uid}/${f.name}/${s.name}`); }
+      }
+      if (paths.length) await supabaseAdmin.storage.from('media').remove(paths);
+    } catch { /* nothing to remove */ }
+    // 3. Database rows, children first.
+    const admin = supabaseAdmin as unknown as { from: (t: string) => { delete: () => { eq: (k: string, v: string) => Promise<{ error: unknown }> } } };
+    for (const [table, col] of ERASE) {
+      const r = await admin.from(table).delete().eq(col, uid);
+      if (r.error) throw new Error('Não foi possível excluir todos os seus dados. Nada foi encerrado; tente de novo.');
+    }
+    const prof = await admin.from('profiles').delete().eq('id', uid);
+    if (prof.error) throw new Error('Não foi possível excluir seu perfil. Tente de novo.');
+    // 4. The login itself.
+    const gone = await supabaseAdmin.auth.admin.deleteUser(uid);
+    if (gone.error) throw new Error('Seus dados foram removidos, mas o login não. Fale com o suporte.');
+    return { ok: true };
+  });
