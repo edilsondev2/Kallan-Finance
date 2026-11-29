@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { signOutEverywhere } from '@/modules/auth/auth-context';
 import { exportMyData, deleteMyAccount } from '../privacy.functions';
+import { buildReportHtml } from '../export-report';
 
 /** LGPD controls: export everything, or erase the account for good. */
 export function PrivacyControls() {
@@ -16,12 +17,14 @@ export function PrivacyControls() {
   const [confirming, setConfirming] = useState(false);
   const [word, setWord] = useState('');
 
-  async function doExport() {
+  async function doExport(kind: 'report' | 'json') {
     setBusy('export');
     try {
       const data = await exportMyData();
-      const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
-      const a = Object.assign(document.createElement('a'), { href: url, download: `kallan-meus-dados-${new Date().toISOString().slice(0, 10)}.json` });
+      const stamp = new Date().toISOString().slice(0, 10);
+      const blob = kind === 'report' ? new Blob([buildReportHtml(data)], { type: 'text/html;charset=utf-8' }) : new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = Object.assign(document.createElement('a'), { href: url, download: `kallan-meus-dados-${stamp}.${kind === 'report' ? 'html' : 'json'}` });
       document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
       toast.success('Seus dados foram baixados.');
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Não foi possível exportar seus dados.'); }
@@ -40,9 +43,13 @@ export function PrivacyControls() {
     <section className="mt-8 max-w-xl border-t border-border pt-6">
       <h2 className="font-semibold">Seus direitos sobre os dados</h2>
       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Você pode baixar uma cópia de tudo que o Kallan guarda sobre você ou apagar sua conta definitivamente.</p>
-      <Button variant="outline" className="mt-4" disabled={busy !== null} onClick={() => void doExport()}>
-        {busy === 'export' ? <Loader2 className="animate-spin" /> : <Download />} Baixar meus dados
-      </Button>
+      <div className="mt-4 flex flex-wrap gap-2">
+        <Button variant="outline" disabled={busy !== null} onClick={() => void doExport('report')}>
+          {busy === 'export' ? <Loader2 className="animate-spin" /> : <Download />} Baixar relatório legível
+        </Button>
+        <Button variant="ghost" disabled={busy !== null} onClick={() => void doExport('json')}>Formato técnico (JSON)</Button>
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">O relatório abre no navegador e pode ser salvo em PDF. O JSON é a cópia completa, para outros sistemas.</p>
       {!confirming ? (
         <div className="mt-3"><Button variant="ghost" className="px-0 text-destructive" onClick={() => setConfirming(true)}><Trash2 /> Excluir minha conta</Button></div>
       ) : (
