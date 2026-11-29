@@ -1,7 +1,7 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUp, Briefcase, ChevronRight, Clock, Landmark, Mic, Plus, Receipt, Settings, Sparkles, Square, Users, X } from "lucide-react";
+import { ArrowUp, Briefcase, Check, ChevronRight, Clock, Landmark, Mic, Plus, Receipt, Settings, Sparkles, Square, Users, X } from "lucide-react";
 import { useSpeechInput, type SpeechError } from "@/lib/use-speech-input";
 import { toast } from "sonner";
 import { useUserId } from "@/modules/auth/auth-context";
@@ -24,6 +24,22 @@ const VOICE_ERRORS: Record<SpeechError, string> = {
 };
 
 type Msg = { id: number; role: "user" | "bot"; text?: string; blocks?: Block[]; fresh?: boolean };
+
+/** What the assistant "looks at" for a question, shown step by step before the answer. Purely presentational: the reply itself is local. */
+function thinkingSteps(q: string): string[] {
+  const t = q.toLowerCase();
+  const steps = ["Entendendo sua pergunta"];
+  if (/(fatura|cart[aã]o|limite)/.test(t)) steps.push("Consultando seus cartões e faturas");
+  else if (/(invest|rend|aplica|patrim)/.test(t)) steps.push("Consultando seus investimentos e patrimônio");
+  else if (/(meta|objetivo|sonho)/.test(t)) steps.push("Verificando o andamento das suas metas");
+  else if (/(saldo|conta|banco|dinheiro)/.test(t)) steps.push("Consultando saldos das suas contas");
+  else steps.push("Lendo suas movimentações recentes");
+  if (/(gast|despes|categoria|compr|mercado|quanto)/.test(t)) steps.push("Somando e agrupando por categoria");
+  else if (/(receb|entrada|sal[aá]rio|ganh)/.test(t)) steps.push("Somando suas entradas do período");
+  else steps.push("Comparando com o mês anterior");
+  steps.push("Preparando a resposta");
+  return steps;
+}
 
 /** Bot messages whose typing animation already finished, so reopening a conversation does not replay it. */
 const revealed = new Set<number>();
@@ -207,7 +223,8 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
   const name = firstName(profile?.display_name);
 
   const [text, setText] = useState("");
-  const [typing, setTyping] = useState(false);
+  const [think, setThink] = useState<{ steps: string[]; done: number } | null>(null);
+  const typing = think !== null;
   const [speakingId, setSpeakingId] = useState<number | null>(null);
   const [sheet, setSheet] = useState<null | "menu" | "history">(null);
   const scrollRef = useRef<HTMLDivElement>(null);
@@ -225,7 +242,12 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
       const q = raw.trim();
       if (!q) return;
       setMessages((m) => [...m, { id: nextId.current++, role: "user", text: q }]);
-      setTyping(true);
+      const steps = thinkingSteps(q);
+      const STEP_MS = 620;
+      setThink({ steps, done: 0 });
+      steps.forEach((_, i) => {
+        timers.current.push(window.setTimeout(() => setThink((th) => (th ? { ...th, done: i + 1 } : th)), STEP_MS * (i + 1)));
+      });
       const id = window.setTimeout(() => {
         const blocks = buildReply(q, {
           data: resolved?.data ?? null,
@@ -236,8 +258,8 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
           failed: finance.isError,
         });
         setMessages((m) => [...m, { id: nextId.current++, role: "bot", blocks, fresh: true }]);
-        setTyping(false);
-      }, 520);
+        setThink(null);
+      }, STEP_MS * steps.length + 380);
       timers.current.push(id);
     },
     [resolved, hidden, name, finance.isError, setMessages, nextId],
@@ -377,11 +399,17 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
                   <Sparkles />
                 </span>
                 <div className="k-bbody">
-                  <span className="k-typing" aria-label="A Kallan está respondendo">
-                    <i />
-                    <i />
-                    <i />
-                  </span>
+                  <ul className="k-think" aria-live="polite" aria-label="A Kallan está consultando suas informações">
+                    {think?.steps.map((label, i) => {
+                      const state = i < think.done ? "done" : i === think.done ? "now" : "wait";
+                      return (
+                        <li key={label} data-state={state}>
+                          <span className="k-think-ic">{state === "done" ? <Check /> : <i />}</span>
+                          <span>{label}{state === "now" ? "…" : ""}</span>
+                        </li>
+                      );
+                    })}
+                  </ul>
                 </div>
               </div>
             )}
