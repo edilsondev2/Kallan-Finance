@@ -12,6 +12,8 @@ import { firstName } from "@/lib/format";
 import { CategoryIcon } from "./category-icon";
 import { KallanOrb, type OrbState } from "./orb";
 import { VoiceMode, type VoiceBot } from "./voice-mode";
+import { unlockAudio } from "@/lib/tts-player";
+import { askKallan } from "@/modules/intelligence/ai.functions";
 import { useTypewriter } from "@/lib/use-typewriter";
 import { cn } from "@/lib/utils";
 
@@ -149,6 +151,18 @@ function speechText(blocks: Block[]): string {
   return t || "Pronto, deixei os detalhes na tela.";
 }
 
+/** Model text → blocks: paragraphs, with **bold** kept. */
+function textToBlocks(text: string): Block[] {
+  return text
+    .split(/\n+/)
+    .map((l) => l.trim())
+    .filter(Boolean)
+    .map((line) => ({
+      kind: "p" as const,
+      parts: line.split(/(\*\*[^*]+\*\*)/).filter(Boolean).map((seg) => (seg.startsWith("**") && seg.endsWith("**") ? { b: seg.slice(2, -2) } : seg)),
+    }));
+}
+
 function Blocks({ blocks, onAsk, onNavigate, limit = Infinity }: { blocks: Block[]; onAsk: (q: string) => void; onNavigate: () => void; limit?: number }) {
   const total = textLength(blocks);
   let budget = limit;
@@ -252,30 +266,45 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
     [finance.data],
   );
 
+  const messagesRef = useRef(messages);
+  messagesRef.current = messages;
+  const alive = useRef(true);
+  useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
+  const asking = useRef(false);
+
   const ask = useCallback(
-    (raw: string) => {
+    (raw: string, viaVoice = false) => {
       const q = raw.trim();
-      if (!q) return;
+      if (!q || asking.current) return;
+      asking.current = true;
+      const history = [...messagesRef.current, { id: -1, role: "user" as const, text: q }]
+        .slice(-10)
+        .map((m) => ({ role: m.role === "user" ? ("user" as const) : ("assistant" as const), text: (m.role === "user" ? (m.text ?? "") : speechText(m.blocks ?? [])).slice(0, 1000) }));
       setMessages((m) => [...m, { id: nextId.current++, role: "user", text: q }]);
       const steps = thinkingSteps(q);
-      const STEP_MS = 620;
       setThink({ steps, done: 0 });
-      steps.forEach((_, i) => {
-        timers.current.push(window.setTimeout(() => setThink((th) => (th ? { ...th, done: i + 1 } : th)), STEP_MS * (i + 1)));
-      });
-      const id = window.setTimeout(() => {
-        const blocks = buildReply(q, {
-          data: resolved?.data ?? null,
-          mode: resolved?.mode ?? "empty",
-          now: new Date(),
-          hidden,
-          name,
-          failed: finance.isError,
-        });
+      const started = Date.now();
+      // The visible steps advance while the real answer is on its way; the last one stays on until it arrives.
+      const tick = window.setInterval(() => setThink((th) => (th && th.done < th.steps.length - 1 ? { ...th, done: th.done + 1 } : th)), 650);
+      timers.current.push(tick);
+      void (async () => {
+        let blocks: Block[];
+        try {
+          const r = await askKallan({ data: { messages: history, name, voice: viaVoice, hidden } });
+          blocks = textToBlocks(r.text);
+          if (!blocks.length) throw new Error("empty");
+        } catch {
+          // No key yet, no network or a limit: the local, number-only answer keeps the conversation going.
+          blocks = buildReply(q, { data: resolved?.data ?? null, mode: resolved?.mode ?? "empty", now: new Date(), hidden, name, failed: finance.isError });
+        }
+        const wait = Math.max(0, 1500 - (Date.now() - started));
+        await new Promise((res) => timers.current.push(window.setTimeout(res, wait)));
+        window.clearInterval(tick);
+        asking.current = false;
+        if (!alive.current) return;
         setMessages((m) => [...m, { id: nextId.current++, role: "bot", blocks, fresh: true }]);
         setThink(null);
-      }, STEP_MS * steps.length + 380);
-      timers.current.push(id);
+      })();
     },
     [resolved, hidden, name, finance.isError, setMessages, nextId],
   );
@@ -331,6 +360,7 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
     if (!voice.supported) { toast(VOICE_ERRORS.unsupported); return; }
     // Browsers only let a page talk after a tap: "prime" the speech engine here, in the tap itself.
     try { window.speechSynthesis?.speak(new SpeechSynthesisUtterance("")); } catch { /* ignore */ }
+    unlockAudio();
     setVm(true);
   }
 
@@ -486,11 +516,11 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
               {voice.listening ? <Square /> : text.trim() ? <ArrowUp /> : <Mic />}
             </button>
           </form>
-          <p className="k-chat-note">As respostas usam só os números do seu app. A IA conversacional chega na próxima etapa.</p>
+          <p className="k-chat-note">A Kallan é uma IA e usa os números do seu app. Ela pode errar: confira valores importantes.</p>
         </div>
       </div>
 
-      {vm && <VoiceMode ask={ask} thinkingLabel={thinkingLabel} lastBot={lastBot} onClose={() => setVm(false)} />}
+      {vm && <VoiceMode ask={(q) => ask(q, true)} thinkingLabel={thinkingLabel} lastBot={lastBot} onClose={() => setVm(false)} />}
 
       {sheet && (
         <div

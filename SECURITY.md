@@ -36,3 +36,11 @@
 - `profiles` segue legível a usuários logados porque a Comunidade existe (bloqueios respeitados pela migração 0003).
 - Senha nova: mínimo de 10 caracteres no app (reforçar também no painel do Supabase Auth).
 - Falta: política de privacidade e termos (texto jurídico, a definir com vocês).
+
+## Kallan Intelligence (OpenAI)
+- Segredo no servidor: `OPENAI_API_KEY` (nunca no código/chat). Opcionais: `OPENAI_CHAT_MODEL` (padrão `gpt-4.1-mini`), `OPENAI_TTS_MODEL` (padrão `gpt-4o-mini-tts`), `OPENAI_TTS_VOICE` (padrão `marin`).
+- A chave só é lida em funções de servidor autenticadas; o navegador nunca a vê. Limites: 20 perguntas/min e 300/dia por usuário (voz: 40/min e 600/dia).
+- O servidor monta o contexto a partir dos dados do próprio usuário (RLS), nunca de números enviados pelo cliente. Textos de terceiros (descrições de transações) são tratados como dados, com instrução anti-injeção no prompt.
+- Privacidade (LGPD): resumo das finanças e a pergunta são enviados à OpenAI para gerar a resposta. Isso precisa constar na política de privacidade e nos termos. Com "ocultar valores" ligado, a IA é instruída a não citar valores.
+- Aviso exigido pela OpenAI: a voz é gerada por IA; o app mostra "Voz gerada por IA".
+- Prazo: `gpt-4o-mini-tts` e `tts-1*` serão desligados em 06/01/2027 (e `gpt-4.1-mini` em 14/01/2027, segundo a página de depreciações da OpenAI). Trocar os nomes nos segredos acima ou migrar a voz para a Realtime API antes disso.
