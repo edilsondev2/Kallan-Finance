@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Link, useLocation } from "@tanstack/react-router";
+import { Link, useLocation, useRouterState } from "@tanstack/react-router";
 import { Bell, Sparkles } from "lucide-react";
 import { useQuery } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
@@ -165,14 +165,16 @@ function Intro() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
-  const { pathname } = useLocation();
+  // The page container is keyed by the path that is actually on screen. `useLocation()` already holds the NEXT path while the
+  // destination loads, which remounted the old page (the home "reloaded") before the new one appeared.
+  const shownPath = useRouterState({ select: (st) => st.resolvedLocation?.pathname ?? st.location.pathname });
   return (
     <KallanChatProvider>
       <div className="k-aurora" aria-hidden="true" />
       <div className="k-shell">
         <Rail />
         <main className="k-main">
-          <div key={pathname} className="k-page">
+          <div key={shownPath} className="k-page">
             {children}
           </div>
         </main>
