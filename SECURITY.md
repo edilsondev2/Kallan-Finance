@@ -21,3 +21,11 @@
 ## Pendências conhecidas
 - O limite de tentativas é em memória por instância; um limite global precisa de armazenamento compartilhado.
 - Sem CSP de scripts/conexões ainda (risco de quebrar widget/analytics se escrita sem teste).
+
+## Revisão de 28/11 — pontos que dependem do painel/decisão
+
+- `profiles` (nome, cidade, bio, segmento, avatar) é legível por qualquer usuário logado que não esteja bloqueado (migração 0003). Se não houver recurso de comunidade em produção, restringir a `id = auth.uid()` em nova migração.
+- Todas as 31 tabelas têm RLS ligado (migração 0000); servidor usa service role apenas em Open Finance.
+- Permissions-Policy agora libera só `microphone=(self)` (voz da IA); câmera, geolocalização e pagamento seguem bloqueados.
+- Pendentes no Supabase Auth: confirmação de e-mail, proteção de senha vazada, senha mínima 10+, limites de tentativas e CAPTCHA.
+- Remover `OPEN_FINANCE_SANDBOX` em produção; rotacionar chaves se algum dia vazarem em chat/log.
