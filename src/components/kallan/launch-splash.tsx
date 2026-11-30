@@ -20,8 +20,8 @@ type LaunchApi = {
 const LaunchContext = createContext<LaunchApi | null>(null);
 
 /** Time the drawn K stays on screen, and the fade that reveals the next page (matches .k-intro.out). */
-const HOLD_MS = 720;
-const FADE_MS = 700;
+const HOLD_MS = 480;
+const FADE_MS = 380;
 /** Longest the opening screen waits for the next page before fading anyway. */
 const MAX_WAIT_MS = 6000;
 
@@ -91,9 +91,12 @@ export function LaunchSplashProvider({ children }: { children: ReactNode }) {
     <LaunchContext.Provider value={{ launch, running: phase !== "off" }}>
       {children}
       {phase !== "off" && (
-        <div className={cn("k-wave", phase === "out" && "out")} aria-hidden="true" onClick={finish}>
-          <div className="k-wave-layer back"><WaveEdge pos="top" /><div className="k-wave-body" /><WaveEdge pos="bottom" /></div>
-          <div className="k-wave-layer front"><WaveEdge pos="top" /><div className="k-wave-body" /><WaveEdge pos="bottom" /></div>
+        <div className={cn("k-iris", phase === "out" && "out")} aria-hidden="true" onClick={finish}>
+          <div className="k-iris-open">
+            <div className="k-iris-light" />
+            <div className="k-iris-sweep" />
+          </div>
+          <div className="k-iris-ring" />
         </div>
       )}
     </LaunchContext.Provider>
@@ -104,13 +107,4 @@ export function useLaunchSplash() {
   const ctx = useContext(LaunchContext);
   if (!ctx) throw new Error("useLaunchSplash precisa de LaunchSplashProvider");
   return ctx;
-}
-
-/** A wavy edge (drifting sideways) for the liquid curtain. */
-function WaveEdge({ pos }: { pos: "top" | "bottom" }) {
-  return (
-    <svg className={cn("k-wave-edge", pos)} viewBox="0 0 2400 80" preserveAspectRatio="none" aria-hidden="true">
-      <path d={pos === "top" ? "M0 80V40Q150 0 300 40T600 40T900 40T1200 40T1500 40T1800 40T2100 40T2400 40V80Z" : "M0 0V40Q150 80 300 40T600 40T900 40T1200 40T1500 40T1800 40T2100 40T2400 40V0Z"} fill="currentColor" />
-    </svg>
-  );
 }

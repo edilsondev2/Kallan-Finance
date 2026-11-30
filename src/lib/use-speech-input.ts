@@ -70,12 +70,24 @@ export function useSpeechInput({ onFinal, onError, lang = "pt-BR" }: { onFinal: 
     try { r.start(); } catch { rec.current = null; cb.current.onError?.("failed"); }
   }, [lang]);
 
+  /** Detaches and aborts the current recognizer right away, so a new start() is never swallowed by a stale one. */
+  const dropCurrent = useCallback(() => {
+    const r = rec.current;
+    rec.current = null;
+    if (r) {
+      const h = r as unknown as Record<string, unknown>;
+      h["onresult"] = h["onerror"] = h["onend"] = h["onstart"] = null;
+      try { r.abort(); } catch { /* ignore */ }
+    }
+    setListening(false);
+    setInterim("");
+  }, []);
   /** Ends the capture now; the text heard so far is still sent. */
   const stop = useCallback(() => { rec.current?.stop(); }, []);
   /** Ends the capture and throws the text away. */
-  const cancel = useCallback(() => { discard.current = true; rec.current?.abort(); }, []);
+  const cancel = useCallback(() => { discard.current = true; dropCurrent(); }, [dropCurrent]);
 
-  useEffect(() => () => { discard.current = true; rec.current?.abort(); }, []);
+  useEffect(() => () => { discard.current = true; dropCurrent(); }, [dropCurrent]);
 
   return { supported, listening, interim, start, stop, cancel };
 }

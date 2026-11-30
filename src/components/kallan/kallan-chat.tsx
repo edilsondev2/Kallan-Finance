@@ -273,9 +273,9 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
   const asking = useRef(false);
 
   const ask = useCallback(
-    (raw: string, viaVoice = false) => {
+    (raw: string, viaVoice = false): boolean => {
       const q = raw.trim();
-      if (!q || asking.current) return;
+      if (!q || asking.current) return false;
       asking.current = true;
       const history = [...messagesRef.current, { id: -1, role: "user" as const, text: q }]
         .slice(-10)
@@ -306,6 +306,7 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
         setMessages((m) => [...m, { id: nextId.current++, role: "bot", blocks, fresh: true }]);
         setThink(null);
       })();
+      return true;
     },
     [resolved, hidden, name, finance.isError, setMessages, nextId],
   );

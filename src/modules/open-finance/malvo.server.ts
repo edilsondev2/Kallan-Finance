@@ -4,14 +4,16 @@ import { isRealInstitution, isTestInstitution } from './calculations';
 /**
  * Malvo REST client (server only). Contract from https://docs.malvo.io:
  * POST /auth {clientId, clientSecret} -> apiKey (2h); other calls send X-API-KEY.
- * Credentials live in the project secrets `Malvo` (clientId) and `Malvo2` (clientSecret).
+ * Production credentials: MALVO_API_KEY_CLIENTID (clientId) and MALVO_API_KEY (clientSecret; MALVO_API_KEY_SECRET also accepted).
+ * MALVO_API_KEY_HMAC is the webhook signing secret (not used for /auth). The old sandbox secrets `Malvo` / `Malvo2` remain as a fallback.
  */
 const BASE = 'https://api.malvo.io';
 let cached: { key: string; expires: number } | null = null;
 
 const credentials = createServerOnlyFn(() => {
-  const clientId = process.env['Malvo']?.trim();
-  const clientSecret = process.env['Malvo2']?.trim();
+  const pick = (...names: string[]) => names.map((n) => process.env[n]?.trim()).find((v) => !!v);
+  const clientId = pick('MALVO_API_KEY_CLIENTID', 'MALVO_CLIENT_ID', 'Malvo');
+  const clientSecret = pick('MALVO_API_KEY_SECRET', 'MALVO_API_KEY', 'Malvo2');
   if (!clientId || !clientSecret) throw new Error('Credenciais do Open Finance não configuradas.');
   return { clientId, clientSecret };
 });

@@ -18,17 +18,23 @@ const ERASE: [string, string][] = [
   ['goal_contributions', 'user_id'], ['goals', 'user_id'], ['business_entries', 'user_id'], ['transactions', 'user_id'], ['card_invoices', 'user_id'],
   ['credit_cards', 'user_id'], ['balance_snapshots', 'user_id'], ['accounts', 'user_id'], ['investments', 'user_id'], ['of_consents', 'user_id'],
   ['of_connections', 'user_id'], ['categories', 'user_id'], ['notifications', 'user_id'], ['reports', 'reporter_id'], ['user_roles', 'user_id'],
-  ['user_settings', 'user_id'], ['audit_logs', 'user_id'],
+  ['user_settings', 'user_id'],
 ];
 
 export const exportMyData = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   (await import('@/lib/rate-limit.server')).rateLimit(`exportMyData:${context.userId}`, 3, 60000);
-  const db = context.supabase as unknown as { from: (t: string) => { select: (c: string) => { eq: (k: string, v: string) => { limit: (n: number) => Promise<{ data: unknown[] | null; error: unknown }> } } } };
+  const db = context.supabase as unknown as { from: (t: string) => { select: (c: string) => { eq: (k: string, v: string) => { limit: (n: number) => Promise<{ data: unknown[] | null; error: unknown }>; range: (a: number, b: number) => Promise<{ data: unknown[] | null; error: unknown }> } } } };
   const out: Record<string, unknown> = { exported_at: new Date().toISOString(), user_id: context.userId };
   for (const [table, col] of OWNED) {
-    const r = await db.from(table).select('*').eq(col, context.userId).limit(50000);
-    if (r.error) throw new Error('Não foi possível reunir todos os seus dados. Tente novamente.');
-    out[table] = r.data ?? [];
+    const all: unknown[] = [];
+    for (let from = 0; from < 100000; from += 1000) {
+      const r = await db.from(table).select('*').eq(col, context.userId).range(from, from + 999);
+      if (r.error) throw new Error('Não foi possível reunir todos os seus dados. Tente novamente.');
+      const page = r.data ?? [];
+      all.push(...page);
+      if (page.length < 1000) break;
+    }
+    out[table] = all;
   }
   const c = await db.from('of_connections').select(CONNECTION_COLUMNS).eq('user_id', context.userId).limit(500);
   if (c.error) throw new Error('Não foi possível reunir suas conexões.');
@@ -69,6 +75,9 @@ export const deleteMyAccount = createServerFn({ method: 'POST' })
     }
     const prof = await admin.from('profiles').delete().eq('id', uid);
     if (prof.error) throw new Error('Não foi possível excluir seu perfil. Tente de novo.');
+    // Audit rows are removed last: deleting the profile can itself write audit entries (business cascade).
+    const audit = await admin.from('audit_logs').delete().eq('user_id', uid);
+    if (audit.error) throw new Error('Não foi possível excluir todos os seus dados. Tente de novo.');
     // 4. The login itself.
     const gone = await supabaseAdmin.auth.admin.deleteUser(uid);
     if (gone.error) throw new Error('Seus dados foram removidos, mas o login não. Fale com o suporte.');

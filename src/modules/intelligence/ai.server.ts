@@ -25,21 +25,23 @@ export async function loadFinanceForAI(db: SupabaseClient<Database>): Promise<Fi
   const [accounts, cards, invoices, investments, categories, goals, tx] = await Promise.all([
     db.from('accounts').select('*'), db.from('credit_cards').select('*'), db.from('card_invoices').select('*').order('reference_month', { ascending: false }).limit(24),
     db.from('investments').select('*'), db.from('categories').select('*').eq('scope', 'personal'), db.from('goals').select('*').eq('scope', 'personal'),
-    db.from('transactions').select('*').gte('occurred_on', since).order('occurred_on', { ascending: false }).limit(1500),
+    db.from('transactions').select('*').gte('occurred_on', since).order('occurred_on', { ascending: false }).range(0, 999),
   ]);
   if ([accounts, cards, invoices, investments, categories, goals, tx].some((r) => r.error)) throw new Error('Não consegui consultar suas finanças agora.');
   return { accounts: accounts.data ?? [], cards: cards.data ?? [], invoices: invoices.data ?? [], investments: investments.data ?? [], categories: categories.data ?? [], goals: goals.data ?? [], snapshots: [], transactions: tx.data ?? [] };
 }
 
 /** Compact, labelled summary. Free text (descriptions, names) is untrusted data and is fenced as such in the prompt. */
-export function buildContext(d: FinanceData, now = new Date()): string {
+export function buildContext(d: FinanceData, realNow = new Date()): string {
+  // The server runs in UTC: take the calendar month as it is in Brazil.
+  const now = new Date(realNow.toLocaleString('en-US', { timeZone: 'America/Sao_Paulo' }));
   const cur = monthKeyOf(now), prev = prevMonth(cur);
   const a = monthSummary(d.transactions, cur), b = monthSummary(d.transactions, prev);
   const pos = financialPosition(d.accounts, d.investments, d.invoices, d.cards);
   const cats = categoryBreakdown(d.transactions, d.categories, cur).slice(0, 6);
   const rec = recurringExpenses(d.transactions, cur).slice(0, 6);
   const L: string[] = [];
-  L.push(`Hoje: ${now.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'full' })}`);
+  L.push(`Hoje: ${realNow.toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'full' })}`);
   L.push(`Posição: caixa disponível ${brl(pos.availableCash)}; investimentos ${brl(pos.investmentsTotal)}; faturas em aberto ${brl(pos.openInvoices)}; faturas vencidas ${brl(pos.overdueInvoices)}; patrimônio líquido ${brl(pos.netWorth)}; limite total dos cartões ${brl(pos.creditLimitTotal)} (limite NÃO é saldo).`);
   L.push(`Mês atual: entradas ${brl(a.income)}; saídas ${brl(a.expenses)}; resultado ${brl(a.result)}; ${a.count} movimentações.`);
   L.push(`Mês anterior: entradas ${brl(b.income)}; saídas ${brl(b.expenses)}; resultado ${brl(b.result)}. Variação das saídas (mês parcial vs mês cheio): ${pct(b.expenses ? (a.expenses - b.expenses) / b.expenses : null)}.`);
