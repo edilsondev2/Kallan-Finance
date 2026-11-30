@@ -4,13 +4,13 @@ import { Button } from '@/components/ui/button';
 import { KallanGlyph } from '@/components/kallan/logo';
 import portrait from '@/assets/welcome-city-bike.jpg.asset.json';
 import business from '@/assets/welcome-florist.jpg.asset.json';
-import together from '@/assets/welcome-man-cafe.jpg.asset.json';
+import together from '@/assets/welcome-seaside.jpg.asset.json';
 
 /** Natural-light lifestyle scenes shared by the public entry and return cover. */
 const slides = [
   { image: portrait.url, alt: 'Homem caminhando com uma bicicleta em uma rua arborizada', title: 'Seu dinheiro organizado, sem complicação', position: 'portrait' },
   { image: business.url, alt: 'Empreendedora com um buquê na entrada da sua floricultura', title: 'Conecte seus bancos e veja tudo em um só lugar', position: 'business' },
-  { image: together.url, alt: 'Homem consultando o celular durante uma pausa em um café de bairro', title: 'Entenda seus gastos com a Kallan Intelligence', position: 'together' },
+  { image: together.url, alt: 'Homem consultando o celular em um calçadão à beira-mar', title: 'Entenda seus gastos com a Kallan Intelligence', position: 'together' },
 ] as const;
 
 /**
