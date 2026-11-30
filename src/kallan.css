@@ -3607,3 +3607,160 @@ a[class*="k-"] {
   font-size: 11.5px;
   color: rgba(245, 243, 255, 0.4);
 }
+
+/* ===== Launch animation: violet light opens from the button, aurora, warp streaks, flash, then the app ===== */
+.k-warp {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  background: transparent;
+  cursor: pointer;
+}
+.k-warp.out {
+  animation: k-warp-out 0.7s cubic-bezier(0.4, 0, 0.2, 1) both;
+  pointer-events: none;
+}
+@keyframes k-warp-out {
+  to {
+    opacity: 0;
+    transform: scale(1.14);
+  }
+}
+.k-warp-open {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: radial-gradient(120% 90% at 50% 40%, #150b33 0%, #05030c 70%);
+  animation: k-warp-open 0.85s cubic-bezier(0.7, 0, 0.15, 1) both;
+}
+@keyframes k-warp-open {
+  from {
+    clip-path: circle(0% at 50% 88%);
+  }
+  to {
+    clip-path: circle(150% at 50% 88%);
+  }
+}
+.k-warp-ring {
+  position: absolute;
+  left: 50%;
+  top: 88%;
+  width: 40px;
+  height: 40px;
+  margin: -20px 0 0 -20px;
+  border-radius: 50%;
+  border: 3px solid rgba(214, 190, 255, 0.95);
+  box-shadow: 0 0 60px 14px rgba(150, 100, 255, 0.75), inset 0 0 40px rgba(150, 100, 255, 0.6);
+  opacity: 0;
+  pointer-events: none;
+  animation: k-warp-ring 0.85s cubic-bezier(0.7, 0, 0.15, 1) both;
+}
+@keyframes k-warp-ring {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  85% {
+    opacity: 0.9;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(70);
+  }
+}
+.k-warp-blob {
+  position: absolute;
+  width: 90vmax;
+  height: 90vmax;
+  border-radius: 50%;
+  filter: blur(60px);
+  opacity: 0.55;
+  will-change: transform;
+}
+.k-warp-blob.a {
+  left: -35vmax;
+  top: -30vmax;
+  background: radial-gradient(circle, #7c4dff 0%, transparent 62%);
+  animation: k-blob-a 3.4s ease-in-out infinite alternate;
+}
+.k-warp-blob.b {
+  right: -40vmax;
+  bottom: -30vmax;
+  background: radial-gradient(circle, #c04dff 0%, transparent 62%);
+  animation: k-blob-b 3s ease-in-out infinite alternate;
+}
+.k-warp-blob.c {
+  left: 10vmax;
+  top: 35vh;
+  width: 70vmax;
+  height: 70vmax;
+  background: radial-gradient(circle, #3b6bff 0%, transparent 62%);
+  opacity: 0.4;
+  animation: k-blob-a 2.6s ease-in-out infinite alternate-reverse;
+}
+@keyframes k-blob-a {
+  to {
+    transform: translate3d(22vmax, 16vmax, 0) scale(1.25);
+  }
+}
+@keyframes k-blob-b {
+  to {
+    transform: translate3d(-24vmax, -14vmax, 0) scale(1.2);
+  }
+}
+.k-warp-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  mix-blend-mode: screen;
+}
+.k-warp-flash {
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle at 50% 46%, #fff 0%, rgba(214, 190, 255, 0.85) 18%, rgba(124, 77, 255, 0.4) 45%, transparent 75%);
+  opacity: 0;
+  animation: k-warp-flash 0.7s ease-in 1.9s both;
+}
+@keyframes k-warp-flash {
+  0% {
+    opacity: 0;
+    transform: scale(0.4);
+  }
+  70% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: scale(2.4);
+  }
+}
+.k-warp-text {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 56px);
+  text-align: center;
+  font-size: 14px;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: rgba(245, 243, 255, 0.8);
+  animation: k-warp-text 2.2s ease both 0.5s;
+}
+@keyframes k-warp-text {
+  0%,
+  100% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  25%,
+  70% {
+    opacity: 1;
+    transform: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .k-warp {
+    display: none;
+  }
+}
