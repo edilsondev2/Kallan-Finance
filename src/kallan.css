@@ -4484,3 +4484,64 @@ a[class*="k-"] {
     animation: none !important;
   }
 }
+
+/* ===== success finale v4: violet floods out of the orb and fades into black, then the app ===== */
+.k-cp-flood {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 300vmax;
+  height: 300vmax;
+  margin: -150vmax 0 0 -150vmax;
+  border-radius: 50%;
+  background: radial-gradient(circle, #9d6bff 0%, #6a35f0 3.4%, #3a1a94 9%, #170c3d 17%, #06040e 30%);
+  animation: k-cp-flood 1.05s cubic-bezier(0.55, 0, 0.2, 1) both;
+  pointer-events: none;
+}
+@keyframes k-cp-flood {
+  from {
+    transform: scale(0.002);
+  }
+  to {
+    transform: scale(1);
+  }
+}
+.k-cp[data-state="done"] .k-cp-orb {
+  width: 150px;
+  height: 150px;
+  margin-bottom: 30px;
+  z-index: 2;
+}
+.k-cp[data-state="done"] .k-cp-title,
+.k-cp-sub-done {
+  position: relative;
+  z-index: 2;
+}
+.k-cp[data-state="done"] .k-cp-title {
+  font-size: 36px;
+  letter-spacing: -0.02em;
+  animation: k-cp-titlein 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.55s both, k-cp-titleshine 3s linear 1.2s infinite;
+}
+@keyframes k-cp-titlein {
+  from {
+    opacity: 0;
+    transform: translateY(18px) scale(0.94);
+    letter-spacing: 0.12em;
+  }
+}
+.k-cp-sub-done {
+  margin-top: 4px;
+  font-size: 17px;
+  color: rgba(245, 243, 255, 0.82);
+  animation: k-cp-titlein 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.8s both;
+}
+.k-cp[data-closing="1"] {
+  animation: k-cp-leave 0.55s cubic-bezier(0.4, 0, 0.2, 1) both;
+  pointer-events: none;
+}
+@keyframes k-cp-leave {
+  to {
+    opacity: 0;
+    transform: scale(1.08);
+  }
+}
