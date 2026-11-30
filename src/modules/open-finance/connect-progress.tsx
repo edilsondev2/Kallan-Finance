@@ -58,13 +58,21 @@ export function ConnectProgress({ finished, error, result, onClose }: { finished
             {error ? <X /> : shown ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1" /></svg> : null}
           </span>
         </div>
-        <h2 className="k-cp-title">{error ? "Não foi possível concluir" : shown ? "Tudo certo!" : "Recebendo seus dados"}</h2>
+        <h2 className="k-cp-title">{error ? "Não foi possível concluir" : shown ? "Conexão concluída" : "Recebendo seus dados"}</h2>
         {error ? (
           <p className="k-cp-sub">{error}</p>
         ) : shown && result ? (
           <div className="k-cp-stats">
-            {([["Contas", result.accounts], ["Cartões", result.cards], ["Investimentos", result.investments], ["Movimentações", result.transactions]] as const).map(([label, n], i) => (
-              <div key={label} style={{ animationDelay: `${0.15 + i * 0.1}s` }}><b><Counter to={n} /></b><span>{label}</span></div>
+            <div className="k-cp-tile wide" style={{ ["--c1" as string]: "#c4a8ff", ["--c2" as string]: "#6b3be0", ["--d" as string]: "0.1s" }}>
+              <span className="k-cp-tic"><ArrowLeftRight /></span>
+              <div><b><Counter to={result.transactions} /></b><span>movimentações importadas</span></div>
+            </div>
+            {([[Landmark, "Contas", result.accounts, "#7aa8ff", "#5b2fd1", "0.22s"], [CreditCard, "Cartões", result.cards, "#ff86de", "#8b3df0", "0.32s"], [TrendingUp, "Investimentos", result.investments, "#7ae8c8", "#5b2fd1", "0.42s"]] as const).map(([Icon, label, n, c1, c2, d]) => (
+              <div key={label} className="k-cp-tile" data-zero={n === 0 ? "1" : "0"} style={{ ["--c1" as string]: c1, ["--c2" as string]: c2, ["--d" as string]: d }}>
+                <span className="k-cp-tic"><Icon /></span>
+                <b><Counter to={n} /></b>
+                <span>{label}</span>
+              </div>
             ))}
           </div>
         ) : shown ? (
