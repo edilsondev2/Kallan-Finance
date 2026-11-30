@@ -2,16 +2,16 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { ArrowLeftRight, Check, CreditCard, Landmark, TrendingUp, X } from "lucide-react";
 
-export type ConnectResult = { accounts: number; cards: number; investments: number; transactions: number } | null;
 const STEPS = ["Autorização confirmada", "Recebendo dados da instituição", "Organizando contas e cartões", "Importando suas movimentações", "Montando seu painel"];
 
 /** Animated "receiving your data" screen shown when the person comes back from the bank's authorization page. */
-export function ConnectProgress({ finished, error, result, onClose }: { finished: boolean; error: string | null; result: ConnectResult; onClose: () => void }) {
+export function ConnectProgress({ finished, error, onClose }: { finished: boolean; error: string | null; onClose: () => void }) {
   const [idx, setIdx] = useState(0);
   const [shown, setShown] = useState(false);
   const burst = useRef(false);
   const orbRef = useRef<HTMLDivElement>(null);
   const [pct, setPct] = useState(0);
+  const [closing, setClosing] = useState(false);
 
   // Steps tick on their own while the server works; they fast-forward once it is done, so the story always finishes.
   useEffect(() => {
@@ -28,8 +28,9 @@ export function ConnectProgress({ finished, error, result, onClose }: { finished
   }, []);
   useEffect(() => {
     if (!shown) return;
-    const t = window.setTimeout(onClose, 4200);
-    return () => window.clearTimeout(t);
+    const t1 = window.setTimeout(() => setClosing(true), 2700);
+    const t2 = window.setTimeout(onClose, 3250);
+    return () => { window.clearTimeout(t1); window.clearTimeout(t2); };
   }, [shown, onClose]);
 
   const progress = error ? 0 : shown ? 1 : (idx + 1) / (STEPS.length + 0.4);
@@ -42,7 +43,7 @@ export function ConnectProgress({ finished, error, result, onClose }: { finished
   useEffect(() => { if (shown) try { navigator.vibrate?.([18, 40, 30]); } catch { /* ignore */ } }, [shown]);
 
   return createPortal(
-    <div className="k-cp" role="status" aria-live="polite" data-state={error ? "error" : shown ? "done" : "work"} style={{ ["--p" as string]: progress }}>
+    <div className="k-cp" role="status" aria-live="polite" data-state={error ? "error" : shown ? "done" : "work"} data-closing={closing ? "1" : "0"} onClick={shown ? onClose : undefined} style={{ ["--p" as string]: progress }}>
       <Particles burst={burst} paused={!!error} orbRef={orbRef} />
       <div className="k-cp-glow" aria-hidden="true" />
       <div className="k-cp-core">
@@ -52,31 +53,18 @@ export function ConnectProgress({ finished, error, result, onClose }: { finished
             const I = Icon as typeof Landmark;
             return <span key={i} className="k-cp-chip" style={{ ["--i" as string]: i, ["--sx" as string]: `${x as number}px`, ["--sy" as string]: `${y as number}px` }}><I /></span>;
           })}
+          {shown && <span className="k-cp-flood" />}
           {shown && <span className="k-cp-shock" />}
           <i /><i />
           <span className="k-cp-mark">
             {error ? <X /> : shown ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1" /></svg> : null}
           </span>
         </div>
-        <h2 className="k-cp-title">{error ? "Não foi possível concluir" : shown ? "Conexão concluída" : "Recebendo seus dados"}</h2>
+        <h2 className="k-cp-title">{error ? "Não foi possível concluir" : shown ? "Tudo conectado" : "Recebendo seus dados"}</h2>
         {error ? (
           <p className="k-cp-sub">{error}</p>
-        ) : shown && result ? (
-          <div className="k-cp-stats">
-            <div className="k-cp-tile wide" style={{ ["--c1" as string]: "#c4a8ff", ["--c2" as string]: "#6b3be0", ["--d" as string]: "0.1s" }}>
-              <span className="k-cp-tic"><ArrowLeftRight /></span>
-              <div><b><Counter to={result.transactions} /></b><span>movimentações importadas</span></div>
-            </div>
-            {([[Landmark, "Contas", result.accounts, "#7aa8ff", "#5b2fd1", "0.22s"], [CreditCard, "Cartões", result.cards, "#ff86de", "#8b3df0", "0.32s"], [TrendingUp, "Investimentos", result.investments, "#7ae8c8", "#5b2fd1", "0.42s"]] as const).map(([Icon, label, n, c1, c2, d]) => (
-              <div key={label} className="k-cp-tile" data-zero={n === 0 ? "1" : "0"} style={{ ["--c1" as string]: c1, ["--c2" as string]: c2, ["--d" as string]: d }}>
-                <span className="k-cp-tic"><Icon /></span>
-                <b><Counter to={n} /></b>
-                <span>{label}</span>
-              </div>
-            ))}
-          </div>
         ) : shown ? (
-          <p className="k-cp-sub">Conexão registrada. Seus dados aparecem em instantes.</p>
+          <p className="k-cp-sub k-cp-sub-done">Seu dinheiro já está no Kallan.</p>
         ) : (
           <div className="k-cp-live">
             <div className="k-cp-pct"><b>{Math.round(pct)}</b><small>%</small></div>
@@ -84,30 +72,13 @@ export function ConnectProgress({ finished, error, result, onClose }: { finished
             <div className="k-cp-dots" aria-hidden="true">{STEPS.map((l, i) => <i key={l} data-on={i <= idx ? "1" : "0"} />)}</div>
           </div>
         )}
-        <div className="k-cp-bar" aria-hidden="true"><i /></div>
-        {(shown || error) && <button type="button" className="k-cp-btn" onClick={onClose}>{error ? "Fechar" : "Ver minhas finanças"}</button>}
+        {!shown && <div className="k-cp-bar" aria-hidden="true"><i /></div>}
+        {error && <button type="button" className="k-cp-btn" onClick={onClose}>Fechar</button>}
         {!error && !shown && <p className="k-cp-hint">Isso leva só alguns segundos. Não feche o app.</p>}
       </div>
     </div>,
     document.body,
   );
-}
-
-function Counter({ to }: { to: number }) {
-  const [n, setN] = useState(0);
-  useEffect(() => {
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) { setN(to); return; }
-    const t0 = performance.now();
-    let raf = 0;
-    const tick = (now: number) => {
-      const p = Math.min(1, Math.max(0, now - t0) / 1100);
-      setN(Math.round(to * (1 - Math.pow(1 - p, 3))));
-      if (p < 1) raf = requestAnimationFrame(tick);
-    };
-    raf = requestAnimationFrame(tick);
-    return () => cancelAnimationFrame(raf);
-  }, [to]);
-  return <>{n.toLocaleString("pt-BR")}</>;
 }
 
 /** A vortex of light spiralling into the orb (data arriving); a spark burst outward when it is done. */

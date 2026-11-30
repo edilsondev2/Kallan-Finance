@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties } from "react";
-import { ConnectProgress, type ConnectResult } from "./connect-progress";
+import { ConnectProgress } from "./connect-progress";
 import { useNavigate, useSearch } from "@tanstack/react-router";
 import { FlaskConical, KeyRound, Landmark, ScanSearch, ShieldCheck, Trash2, Unplug, RefreshCw } from "lucide-react";
 import { Page } from "@/components/kallan/page";
@@ -32,21 +32,20 @@ export function ConnectionsPage() {
   const navigate = useNavigate();
   const ret = useSearch({ strict: false }) as { itemId?: string; status?: string };
   const handled = useRef(false);
-  const [fin, setFin] = useState<{ finished: boolean; error: string | null; result: ConnectResult } | null>(null);
+  const [fin, setFin] = useState<{ finished: boolean; error: string | null } | null>(null);
   // Back from the provider's page: register the item it reports, then clean the URL.
   useEffect(() => {
     if (handled.current || !ret.status) return;
     handled.current = true;
     const clear = () => void navigate({ to: "/open-finance", search: {}, replace: true });
     if (ret.status === "SUCCESS" && ret.itemId) {
-      setFin({ finished: false, error: null, result: null });
+      setFin({ finished: false, error: null });
       register({ data: { itemId: ret.itemId } })
-        .then(async (row) => {
+        .then(async () => {
           await Promise.all([qc.invalidateQueries({ queryKey: ["of-connections", userId] }), qc.invalidateQueries({ queryKey: ["finance", userId] })]);
-          const s = row.sync;
-          setFin({ finished: true, error: null, result: s ? { accounts: s.accounts, cards: s.cards, investments: s.investments, transactions: s.transactions } : null });
+          setFin({ finished: true, error: null });
         })
-        .catch((e: unknown) => setFin({ finished: true, error: `Não foi possível registrar a conexão: ${e instanceof Error ? e.message : "erro desconhecido"}`, result: null }))
+        .catch((e: unknown) => setFin({ finished: true, error: `Não foi possível registrar a conexão: ${e instanceof Error ? e.message : "erro desconhecido"}` }))
         .finally(() => clear());
     } else {
       if (ret.status === "ERROR") toast.error("A instituição não concluiu a autorização. Tente novamente.");
@@ -76,7 +75,7 @@ export function ConnectionsPage() {
 
   return (
     <Page>
-      {fin && <ConnectProgress finished={fin.finished} error={fin.error} result={fin.result} onClose={() => setFin(null)} />}
+      {fin && <ConnectProgress finished={fin.finished} error={fin.error} onClose={() => setFin(null)} />}
       <section className="k-cn-hero k-up">
         <i className="k-hx-orb" aria-hidden="true" />
         <div className="k-orbit k-cn-hero-orbit">
