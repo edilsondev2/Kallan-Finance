@@ -9,6 +9,8 @@ export function ConnectProgress({ finished, error, onClose }: { finished: boolea
   const [idx, setIdx] = useState(0);
   const [shown, setShown] = useState(false);
   const burst = useRef(false);
+  const closeRef = useRef(onClose);
+  closeRef.current = onClose;
   const orbRef = useRef<HTMLDivElement>(null);
   const [pct, setPct] = useState(0);
   const [closing, setClosing] = useState(false);
@@ -29,9 +31,9 @@ export function ConnectProgress({ finished, error, onClose }: { finished: boolea
   useEffect(() => {
     if (!shown) return;
     const t1 = window.setTimeout(() => setClosing(true), 2700);
-    const t2 = window.setTimeout(onClose, 3250);
+    const t2 = window.setTimeout(() => closeRef.current(), 3250);
     return () => { window.clearTimeout(t1); window.clearTimeout(t2); };
-  }, [shown, onClose]);
+  }, [shown]);
 
   const progress = error ? 0 : shown ? 1 : (idx + 1) / (STEPS.length + 0.4);
   useEffect(() => {

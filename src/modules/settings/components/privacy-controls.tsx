@@ -36,7 +36,7 @@ export function PrivacyControls() {
     try {
       await deleteMyAccount({ data: { confirm: 'EXCLUIR' } });
       toast.success('Conta excluída. Seus dados foram apagados.');
-      await signOutEverywhere(qc, navigate).catch(() => undefined);
+      await signOutEverywhere(qc, navigate).catch(() => { window.location.assign('/auth'); });
     } catch (e) { toast.error(e instanceof Error ? e.message : 'Não foi possível excluir a conta.'); setBusy(null); }
   }
 

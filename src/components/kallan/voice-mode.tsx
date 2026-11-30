@@ -44,7 +44,7 @@ function pickVoice(): SpeechSynthesisVoice | null {
  * The purple light at the bottom pulses with the voice (real microphone level on desktop; a voice-shaped pulse on phones,
  * where opening the microphone twice could break the recognition).
  */
-export function VoiceMode({ ask, thinkingLabel, lastBot, onClose }: { ask: (q: string) => void; thinkingLabel: string | null; lastBot: VoiceBot; onClose: () => void }) {
+export function VoiceMode({ ask, thinkingLabel, lastBot, onClose }: { ask: (q: string) => boolean | void; thinkingLabel: string | null; lastBot: VoiceBot; onClose: () => void }) {
   const [phase, setPhaseState] = useState<Phase>("listening");
   const [question, setQuestion] = useState("");
   const [hint, setHint] = useState("");
@@ -63,7 +63,7 @@ export function VoiceMode({ ask, thinkingLabel, lastBot, onClose }: { ask: (q: s
       setHint("");
       setQuestion(t.slice(0, 200));
       setPhase("thinking");
-      ask(t.slice(0, 200));
+      if (ask(t.slice(0, 200)) === false) { window.setTimeout(() => { if (phaseRef.current === "thinking") begin(); }, 600); }
     },
     onError: (e) => {
       if (e === "no-speech") {
@@ -108,7 +108,7 @@ export function VoiceMode({ ask, thinkingLabel, lastBot, onClose }: { ask: (q: s
     stopSpeaking();
     const my = gen.current;
     const parts = chunk(text, 260).slice(0, 4);
-    const reqs = parts.map((p) => speakKallan({ data: { text: p } }).then((v) => ({ v, err: "" }), (e: unknown) => ({ v: null, err: e instanceof Error ? e.message : "erro" })));
+    const reqs = parts.map((p) => speakKallan({ data: { text: p.slice(0, 650) } }).then((v) => ({ v, err: "" }), (e: unknown) => ({ v: null, err: e instanceof Error ? e.message : "erro" })));
     void (async () => {
       let first = true;
       for (const r of reqs) {
