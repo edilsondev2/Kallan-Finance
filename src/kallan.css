@@ -3133,29 +3133,6 @@
 .k-page {
   animation: k-vt-in 0.26s cubic-bezier(0.2, 0.7, 0.2, 1) both;
 }
-.k-nav-bar {
-  position: fixed;
-  z-index: 200;
-  top: 0;
-  left: 0;
-  height: 2.5px;
-  width: 100%;
-  transform-origin: left;
-  background: linear-gradient(90deg, #7c4dff, #c4b0ff);
-  box-shadow: 0 0 10px rgba(124, 77, 255, 0.7);
-  animation: k-nav-bar 1.4s cubic-bezier(0.2, 0.6, 0.2, 1) forwards;
-  pointer-events: none;
-}
-@keyframes k-nav-bar {
-  from {
-    transform: scaleX(0);
-    opacity: 1;
-  }
-  to {
-    transform: scaleX(0.92);
-    opacity: 1;
-  }
-}
 @keyframes k-vt-out {
   to {
     opacity: 0;
@@ -3608,166 +3585,9 @@ a[class*="k-"] {
   color: rgba(245, 243, 255, 0.4);
 }
 
-/* ===== Launch animation: violet light opens from the button, aurora, warp streaks, flash, then the app ===== */
-.k-warp {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  background: transparent;
-  cursor: pointer;
-}
-.k-warp.out {
-  animation: k-warp-out 0.45s cubic-bezier(0.4, 0, 0.2, 1) both;
-  pointer-events: none;
-}
-@keyframes k-warp-out {
-  to {
-    opacity: 0;
-    transform: scale(1.3);
-  }
-}
-.k-warp-open {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  background: radial-gradient(120% 90% at 50% 40%, #150b33 0%, #05030c 70%);
-  animation: k-warp-open 0.5s cubic-bezier(0.7, 0, 0.15, 1) both;
-}
-@keyframes k-warp-open {
-  from {
-    clip-path: circle(0% at 50% 88%);
-  }
-  to {
-    clip-path: circle(150% at 50% 88%);
-  }
-}
-.k-warp-ring {
-  position: absolute;
-  left: 50%;
-  top: 88%;
-  width: 40px;
-  height: 40px;
-  margin: -20px 0 0 -20px;
-  border-radius: 50%;
-  border: 3px solid rgba(214, 190, 255, 0.95);
-  box-shadow: 0 0 60px 14px rgba(150, 100, 255, 0.75), inset 0 0 40px rgba(150, 100, 255, 0.6);
-  opacity: 0;
-  pointer-events: none;
-  animation: k-warp-ring 0.55s cubic-bezier(0.7, 0, 0.15, 1) both;
-}
-@keyframes k-warp-ring {
-  0% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  85% {
-    opacity: 0.9;
-  }
-  100% {
-    opacity: 0;
-    transform: scale(70);
-  }
-}
-.k-warp-blob {
-  position: absolute;
-  width: 90vmax;
-  height: 90vmax;
-  border-radius: 50%;
-  filter: blur(60px);
-  opacity: 0.55;
-  will-change: transform;
-}
-.k-warp-blob.a {
-  left: -35vmax;
-  top: -30vmax;
-  background: radial-gradient(circle, #7c4dff 0%, transparent 62%);
-  animation: k-blob-a 3.4s ease-in-out infinite alternate;
-}
-.k-warp-blob.b {
-  right: -40vmax;
-  bottom: -30vmax;
-  background: radial-gradient(circle, #c04dff 0%, transparent 62%);
-  animation: k-blob-b 3s ease-in-out infinite alternate;
-}
-.k-warp-blob.c {
-  left: 10vmax;
-  top: 35vh;
-  width: 70vmax;
-  height: 70vmax;
-  background: radial-gradient(circle, #3b6bff 0%, transparent 62%);
-  opacity: 0.4;
-  animation: k-blob-a 2.6s ease-in-out infinite alternate-reverse;
-}
-@keyframes k-blob-a {
-  to {
-    transform: translate3d(22vmax, 16vmax, 0) scale(1.25);
-  }
-}
-@keyframes k-blob-b {
-  to {
-    transform: translate3d(-24vmax, -14vmax, 0) scale(1.2);
-  }
-}
-.k-warp-canvas {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  mix-blend-mode: screen;
-}
-.k-warp-flash {
-  position: absolute;
-  inset: 0;
-  background: radial-gradient(circle at 50% 46%, #fff 0%, rgba(214, 190, 255, 0.85) 18%, rgba(124, 77, 255, 0.4) 45%, transparent 75%);
-  opacity: 0;
-  animation: k-warp-flash 0.42s ease-in 1.05s both;
-}
-@keyframes k-warp-flash {
-  0% {
-    opacity: 0;
-    transform: scale(0.4);
-  }
-  70% {
-    opacity: 1;
-  }
-  100% {
-    opacity: 1;
-    transform: scale(2.4);
-  }
-}
-.k-warp-text {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: calc(env(safe-area-inset-bottom, 0px) + 56px);
-  text-align: center;
-  font-size: 14px;
-  letter-spacing: 0.22em;
-  text-transform: uppercase;
-  color: rgba(245, 243, 255, 0.8);
-  animation: k-warp-text 1.2s ease both 0.2s;
-}
-@keyframes k-warp-text {
-  0%,
-  100% {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  25%,
-  70% {
-    opacity: 1;
-    transform: none;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .k-warp {
-    display: none;
-  }
-}
-
 /* ===== Screen entrance v2: springy, staggered, layered (replaces the plain fade) ===== */
 .k-page {
-  animation: k-fade 0.3s ease both !important;
+  animation: k-fade 0.3s ease backwards !important;
 }
 @keyframes k-fade {
   from {
@@ -3775,7 +3595,7 @@ a[class*="k-"] {
   }
 }
 .k-page > * {
-  animation: k-spring 0.75s cubic-bezier(0.22, 1.25, 0.36, 1) both !important;
+  animation: k-spring 0.75s cubic-bezier(0.22, 1.25, 0.36, 1) backwards !important;
 }
 .k-page > *:nth-child(1) { animation-delay: 0s !important; }
 .k-page > *:nth-child(2) { animation-delay: 0.07s !important; }
@@ -3794,7 +3614,7 @@ a[class*="k-"] {
 .k-page .k-card > *,
 .k-page .k-insight,
 .k-page .k-strip > * {
-  animation: k-cascade 0.6s cubic-bezier(0.22, 1, 0.36, 1) both;
+  animation: k-cascade 0.6s cubic-bezier(0.22, 1, 0.36, 1) backwards;
 }
 .k-page .k-tx:nth-child(1), .k-page .k-card > *:nth-child(1), .k-page .k-strip > *:nth-child(1) { animation-delay: 0.22s; }
 .k-page .k-tx:nth-child(2), .k-page .k-card > *:nth-child(2), .k-page .k-strip > *:nth-child(2) { animation-delay: 0.27s; }
@@ -3810,10 +3630,10 @@ a[class*="k-"] {
 }
 /* the big balance and quick actions pop */
 .k-page .k-hx-val {
-  animation: k-pop 0.8s cubic-bezier(0.22, 1.4, 0.36, 1) 0.18s both;
+  animation: k-pop 0.8s cubic-bezier(0.22, 1.4, 0.36, 1) 0.18s backwards;
 }
 .k-page .k-hx-act {
-  animation: k-pop 0.6s cubic-bezier(0.22, 1.6, 0.36, 1) both;
+  animation: k-pop 0.6s cubic-bezier(0.22, 1.6, 0.36, 1) backwards;
 }
 .k-page .k-hx-act:nth-child(1) { animation-delay: 0.3s; }
 .k-page .k-hx-act:nth-child(2) { animation-delay: 0.36s; }
@@ -3835,95 +3655,6 @@ a[class*="k-"] {
   .k-page .k-hx-val,
   .k-page .k-hx-act {
     animation: none !important;
-  }
-}
-
-/* ===== Launch v2: a liquid violet curtain sweeps up over the screen, then lifts away revealing the app ===== */
-.k-wave {
-  position: fixed;
-  inset: 0;
-  z-index: 9999;
-  overflow: hidden;
-  pointer-events: auto;
-  cursor: pointer;
-}
-.k-wave-layer {
-  position: absolute;
-  left: 0;
-  top: 0;
-  width: 100%;
-  height: 150vh;
-  transform: translateY(100vh);
-  animation: k-wave-in 0.62s cubic-bezier(0.65, 0, 0.3, 1) both;
-  will-change: transform;
-}
-.k-wave-layer.back {
-  color: #a581f7;
-}
-.k-wave-layer.back .k-wave-body {
-  background: #a581f7;
-}
-.k-wave-layer.front {
-  color: #5b2fd1;
-  animation-delay: 0.09s;
-}
-.k-wave-layer.front .k-wave-body {
-  background: linear-gradient(180deg, #5b2fd1 0%, #3a1a94 16%, #1b0e45 50%, #3a1a94 84%, #5b2fd1 100%);
-}
-.k-wave-body {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 79px;
-  bottom: 79px;
-}
-.k-wave-edge {
-  position: absolute;
-  left: 0;
-  width: 200%;
-  height: 80px;
-  animation: k-wave-drift 1.1s linear infinite;
-}
-.k-wave-edge.top {
-  top: 0;
-}
-.k-wave-edge.bottom {
-  bottom: 0;
-}
-.k-wave-layer.back .k-wave-edge {
-  animation-duration: 1.5s;
-  animation-direction: reverse;
-}
-@keyframes k-wave-drift {
-  to {
-    transform: translateX(-50%);
-  }
-}
-@keyframes k-wave-in {
-  from {
-    transform: translateY(100vh);
-  }
-  to {
-    transform: translateY(-25vh);
-  }
-}
-.k-wave.out .k-wave-layer {
-  animation: k-wave-out 0.58s cubic-bezier(0.7, 0, 0.35, 1) both;
-}
-.k-wave.out .k-wave-layer.back {
-  animation-delay: 0.1s;
-}
-@keyframes k-wave-out {
-  from {
-    transform: translateY(-25vh);
-  }
-  to {
-    transform: translateY(-150vh);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .k-wave {
-    display: none;
   }
 }
 
@@ -4544,4 +4275,248 @@ a[class*="k-"] {
     opacity: 0;
     transform: scale(1.08);
   }
+}
+
+/* ===== Launch v3: an iris of light opens from the button, fills the screen, then lifts away (short) ===== */
+.k-iris {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  cursor: pointer;
+}
+.k-iris.out {
+  animation: k-iris-out 0.38s cubic-bezier(0.4, 0, 0.2, 1) both;
+  pointer-events: none;
+}
+@keyframes k-iris-out {
+  to {
+    opacity: 0;
+    transform: scale(1.07);
+  }
+}
+.k-iris-open {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #07050f;
+  animation: k-iris-open 0.46s cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+@keyframes k-iris-open {
+  from {
+    clip-path: circle(0% at 50% 88%);
+  }
+  to {
+    clip-path: circle(150% at 50% 88%);
+  }
+}
+.k-iris-light {
+  position: absolute;
+  inset: -20%;
+  background:
+    radial-gradient(60% 45% at 50% 88%, rgba(180, 150, 255, 0.95) 0%, rgba(124, 77, 255, 0.55) 30%, transparent 70%),
+    radial-gradient(90% 70% at 50% 100%, #3a1a94 0%, #150b33 50%, #07050f 85%);
+  animation: k-iris-rise 0.9s cubic-bezier(0.3, 0.6, 0.2, 1) both;
+}
+@keyframes k-iris-rise {
+  from {
+    transform: translateY(18%) scale(0.9);
+  }
+  to {
+    transform: translateY(-6%) scale(1.1);
+  }
+}
+.k-iris-sweep {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -50%;
+  width: 40%;
+  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.16), transparent);
+  transform: skewX(-18deg);
+  animation: k-iris-sweep 0.7s ease-in-out 0.12s both;
+}
+@keyframes k-iris-sweep {
+  to {
+    left: 130%;
+  }
+}
+.k-iris-ring {
+  position: absolute;
+  left: 50%;
+  top: 88%;
+  width: 36px;
+  height: 36px;
+  margin: -18px 0 0 -18px;
+  border-radius: 50%;
+  border: 2px solid rgba(235, 225, 255, 0.9);
+  box-shadow: 0 0 40px 8px rgba(140, 95, 255, 0.55);
+  opacity: 0;
+  pointer-events: none;
+  animation: k-iris-ring 0.5s cubic-bezier(0.6, 0, 0.2, 1) both;
+}
+@keyframes k-iris-ring {
+  0% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  85% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: scale(80);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .k-iris {
+    display: none;
+  }
+}
+
+/* ===== connect progress v5: graphite + white, violet only as a thin accent (ring, small glow) ===== */
+.k-cp {
+  background: #08080c;
+}
+.k-cp-glow {
+  background: radial-gradient(closest-side, rgba(120, 96, 210, 0.42), rgba(70, 50, 140, 0.12) 60%, transparent);
+  opacity: calc(0.25 + var(--p) * 0.35);
+}
+.k-cp-orb {
+  width: 176px;
+  height: 176px;
+  margin-bottom: 28px;
+  transform: none;
+}
+.k-cp-ring {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  transform: rotate(-90deg);
+  overflow: visible;
+}
+.k-cp-track {
+  fill: none;
+  stroke: rgba(255, 255, 255, 0.09);
+  stroke-width: 2.5;
+}
+.k-cp-arc {
+  fill: none;
+  stroke: url(#kcp-g);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+  transition: stroke-dashoffset 0.8s cubic-bezier(0.22, 1, 0.36, 1);
+  filter: drop-shadow(0 0 6px rgba(138, 92, 255, 0.7));
+}
+.k-cp-disc {
+  position: absolute;
+  inset: 16px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: radial-gradient(circle at 32% 24%, #2b2b36 0%, #14141b 55%, #0b0b10 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.14), inset 0 -18px 30px rgba(0, 0, 0, 0.45), 0 20px 50px -18px rgba(0, 0, 0, 0.9);
+  animation: k-cp-breathe 3.2s ease-in-out infinite;
+}
+@keyframes k-cp-breathe {
+  50% {
+    transform: scale(1.035);
+  }
+}
+.k-cp-disc::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 0deg, transparent 0 70%, rgba(255, 255, 255, 0.13) 85%, transparent);
+  animation: k-cp-spin 3s linear infinite;
+}
+.k-cp-mark {
+  width: 54px;
+  height: 54px;
+  color: rgba(255, 255, 255, 0.92);
+}
+.k-cp-mark svg {
+  width: 100%;
+  height: 100%;
+  stroke-width: 1.7;
+}
+.k-cp[data-state="done"] .k-cp-mark svg {
+  stroke-width: 2.6;
+}
+.k-cp[data-state="done"] .k-cp-disc {
+  animation: k-cp-pop 0.7s cubic-bezier(0.22, 1.6, 0.36, 1) both;
+}
+.k-cp[data-state="done"] .k-cp-disc::after {
+  animation: none;
+}
+.k-cp[data-state="done"] .k-cp-orb {
+  width: 150px;
+  height: 150px;
+  margin-bottom: 26px;
+}
+.k-cp-bloom {
+  position: absolute;
+  inset: -10%;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.85);
+  box-shadow: 0 0 60px 6px rgba(160, 130, 255, 0.45);
+  animation: k-cp-bloom 1.1s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@keyframes k-cp-bloom {
+  from {
+    transform: scale(0.8);
+    opacity: 1;
+  }
+  to {
+    transform: scale(4.5);
+    opacity: 0;
+  }
+}
+.k-cp[data-state="error"] .k-cp-arc {
+  stroke: #c9707f;
+  filter: none;
+}
+.k-cp-chip {
+  color: rgba(255, 255, 255, 0.9);
+  background: linear-gradient(160deg, #24242e, #121218);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  box-shadow: 0 10px 24px -8px rgba(0, 0, 0, 0.8), 0 0 18px -4px rgba(138, 92, 255, 0.5);
+}
+.k-cp-pct {
+  background: none;
+  color: #fff;
+  -webkit-text-fill-color: #fff;
+  font-weight: 700;
+}
+.k-cp-dots i[data-on="1"] {
+  background: #fff;
+  box-shadow: 0 0 10px rgba(180, 160, 255, 0.8);
+}
+.k-cp-title {
+  color: rgba(255, 255, 255, 0.7);
+}
+.k-cp[data-state="done"] .k-cp-title {
+  background: none;
+  -webkit-text-fill-color: #fff;
+  color: #fff;
+  animation: k-cp-titlein 0.7s cubic-bezier(0.16, 1, 0.3, 1) 0.35s both;
+}
+.k-cp-sub-done {
+  animation-delay: 0.6s;
+}
+.k-cp[data-closing="1"] {
+  animation: k-cp-leave 0.5s cubic-bezier(0.4, 0, 0.2, 1) both;
+}
+@media (prefers-reduced-motion: reduce) {
+  .k-cp-disc,
+  .k-cp-disc::after,
+  .k-cp-bloom {
+    animation: none !important;
+  }
+}
+.k-cp:not([data-state="done"]) .k-cp-mark svg * {
+  stroke-dasharray: none;
+  stroke-dashoffset: 0;
+  animation: none;
 }

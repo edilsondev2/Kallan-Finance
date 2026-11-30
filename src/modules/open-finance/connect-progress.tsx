@@ -48,17 +48,21 @@ export function ConnectProgress({ finished, error, onClose }: { finished: boolea
       <div className="k-cp-glow" aria-hidden="true" />
       <div className="k-cp-core">
         <div className="k-cp-orb" ref={orbRef} aria-hidden="true">
-          {!error && !shown && <span className="k-cp-pulse" />}
           {!error && !shown && [[Landmark, -150, -170], [CreditCard, 160, -150], [ArrowLeftRight, -170, 130], [TrendingUp, 150, 160]].map(([Icon, x, y], i) => {
             const I = Icon as typeof Landmark;
             return <span key={i} className="k-cp-chip" style={{ ["--i" as string]: i, ["--sx" as string]: `${x as number}px`, ["--sy" as string]: `${y as number}px` }}><I /></span>;
           })}
-          {shown && <span className="k-cp-flood" />}
-          {shown && <span className="k-cp-shock" />}
-          <i /><i />
-          <span className="k-cp-mark">
-            {error ? <X /> : shown ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1" /></svg> : null}
-          </span>
+          {shown && <span className="k-cp-bloom" />}
+          <svg className="k-cp-ring" viewBox="0 0 120 120">
+            <defs><linearGradient id="kcp-g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f1eaff" /><stop offset="1" stopColor="#8a5cff" /></linearGradient></defs>
+            <circle className="k-cp-track" cx="60" cy="60" r="54" />
+            <circle className="k-cp-arc" cx="60" cy="60" r="54" pathLength="1" strokeDasharray="1" strokeDashoffset={1 - Math.max(0.04, progress)} />
+          </svg>
+          <div className="k-cp-disc">
+            <span className="k-cp-mark">
+              {error ? <X /> : shown ? <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5" pathLength="1" /></svg> : <Landmark />}
+            </span>
+          </div>
         </div>
         <h2 className="k-cp-title">{error ? "Não foi possível concluir" : shown ? "Tudo conectado" : "Recebendo seus dados"}</h2>
         {error ? (
@@ -72,7 +76,6 @@ export function ConnectProgress({ finished, error, onClose }: { finished: boolea
             <div className="k-cp-dots" aria-hidden="true">{STEPS.map((l, i) => <i key={l} data-on={i <= idx ? "1" : "0"} />)}</div>
           </div>
         )}
-        {!shown && <div className="k-cp-bar" aria-hidden="true"><i /></div>}
         {error && <button type="button" className="k-cp-btn" onClick={onClose}>Fechar</button>}
         {!error && !shown && <p className="k-cp-hint">Isso leva só alguns segundos. Não feche o app.</p>}
       </div>
@@ -94,7 +97,7 @@ function Particles({ burst, paused, orbRef }: { burst: { current: boolean }; pau
     const h = (cv.height = Math.floor(window.innerHeight * dpr));
     const R = Math.hypot(w, h) * 0.55;
     type V = { a: number; r: number; sp: number; hue: number; sz: number; arm: number };
-    const vs: V[] = Array.from({ length: 420 }, (_, i) => ({ a: Math.random() * Math.PI * 2, r: Math.random() * R, sp: 0.55 + Math.random() * 0.9, hue: 248 + Math.random() * 60, sz: (0.7 + Math.random() * 1.7) * dpr, arm: i % 3 }));
+    const vs: V[] = Array.from({ length: 230 }, (_, i) => ({ a: Math.random() * Math.PI * 2, r: Math.random() * R, sp: 0.55 + Math.random() * 0.9, hue: 245 + Math.random() * 40, sz: (0.7 + Math.random() * 1.7) * dpr, arm: i % 3 }));
     type S = { x: number; y: number; vx: number; vy: number; life: number; hue: number; sz: number };
     const sparks: S[] = [];
     let wasBurst = false, raf = 0, last = performance.now(), cx = w / 2, cy = h * 0.34;
@@ -105,10 +108,10 @@ function Particles({ burst, paused, orbRef }: { burst: { current: boolean }; pau
       if (el) { const b = el.getBoundingClientRect(); cx = (b.left + b.width / 2) * dpr; cy = (b.top + b.height / 2) * dpr; }
       if (burst.current && !wasBurst) {
         wasBurst = true;
-        for (let i = 0; i < 160; i++) { const a = Math.random() * Math.PI * 2, sp = (140 + Math.random() * 640) * dpr; sparks.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, hue: 250 + Math.random() * 70, sz: (1 + Math.random() * 2.6) * dpr }); }
+        for (let i = 0; i < 100; i++) { const a = Math.random() * Math.PI * 2, sp = (140 + Math.random() * 640) * dpr; sparks.push({ x: cx, y: cy, vx: Math.cos(a) * sp, vy: Math.sin(a) * sp, life: 0, hue: 250 + Math.random() * 70, sz: (1 + Math.random() * 2.6) * dpr }); }
       }
       ctx.globalCompositeOperation = "source-over";
-      ctx.fillStyle = "rgba(6,4,14,0.16)";
+      ctx.fillStyle = "rgba(8,8,12,0.18)";
       ctx.fillRect(0, 0, w, h);
       ctx.globalCompositeOperation = "lighter";
       if (!wasBurst) {
@@ -119,7 +122,7 @@ function Particles({ burst, paused, orbRef }: { burst: { current: boolean }; pau
           if (v.r < 22 * dpr) { v.r = R * (0.85 + Math.random() * 0.2); v.a = Math.random() * Math.PI * 2; }
           const x = cx + Math.cos(v.a) * v.r, y = cy + Math.sin(v.a) * v.r * 0.82;
           const near = 1 - Math.min(1, v.r / (R * 0.7));
-          ctx.fillStyle = `hsla(${v.hue + near * 20},95%,${62 + near * 30}%,${0.25 + near * 0.75})`;
+          ctx.fillStyle = `hsla(${v.hue},45%,${70 + near * 22}%,${0.12 + near * 0.6})`;
           ctx.beginPath(); ctx.arc(x, y, v.sz * (0.7 + near * 0.9), 0, Math.PI * 2); ctx.fill();
         }
       }
@@ -127,12 +130,12 @@ function Particles({ burst, paused, orbRef }: { burst: { current: boolean }; pau
         const p = sparks[i]!;
         p.life += dt; p.vx *= 0.975; p.vy = p.vy * 0.975 + 160 * dpr * dt; p.x += p.vx * dt; p.y += p.vy * dt;
         if (p.life > 1.9) { sparks.splice(i, 1); continue; }
-        ctx.fillStyle = `hsla(${p.hue},95%,80%,${Math.max(0, 1 - p.life / 1.9)})`;
+        ctx.fillStyle = `hsla(${p.hue},55%,86%,${Math.max(0, 1 - p.life / 1.9)})`;
         ctx.beginPath(); ctx.arc(p.x, p.y, p.sz, 0, Math.PI * 2); ctx.fill();
       }
       raf = requestAnimationFrame(loop);
     };
-    ctx.fillStyle = "#06040e"; ctx.fillRect(0, 0, w, h);
+    ctx.fillStyle = "#08080c"; ctx.fillRect(0, 0, w, h);
     raf = requestAnimationFrame(loop);
     return () => cancelAnimationFrame(raf);
   }, [burst, paused, orbRef]);
