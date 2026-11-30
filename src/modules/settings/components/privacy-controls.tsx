@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { z } from 'zod';
 import { useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -20,7 +21,7 @@ export function PrivacyControls() {
   async function doExport(kind: 'report' | 'json') {
     setBusy('export');
     try {
-      const data = await exportMyData();
+      const data = z.record(z.unknown()).parse(JSON.parse(await exportMyData()));
       const stamp = new Date().toISOString().slice(0, 10);
       const blob = kind === 'report' ? new Blob([buildReportHtml(data)], { type: 'text/html;charset=utf-8' }) : new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
       const url = URL.createObjectURL(blob);

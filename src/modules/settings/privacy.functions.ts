@@ -33,7 +33,8 @@ export const exportMyData = createServerFn({ method: 'POST' }).middleware([requi
   const c = await db.from('of_connections').select(CONNECTION_COLUMNS).eq('user_id', context.userId).limit(500);
   if (c.error) throw new Error('Não foi possível reunir suas conexões.');
   out['of_connections'] = c.data ?? [];
-  return out;
+  // The export is JSON; transmit its text rather than unknown database values through RPC.
+  return JSON.stringify(out);
 });
 
 export const deleteMyAccount = createServerFn({ method: 'POST' })
