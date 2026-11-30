@@ -1765,7 +1765,7 @@
   .k-stage-glow {
     position: absolute;
     inset: 0;
-    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 30%), rgba(165, 129, 247, 0.09), transparent 70%);
+    background: radial-gradient(420px circle at var(--mx, 50%) var(--my, 30%), rgba(255, 255, 255, 0.045), transparent 70%);
   }
   .k-stage-vig {
     position: absolute;
@@ -3208,7 +3208,7 @@ body:has(.k-home)::before {
   width: 112%;
   height: 112%;
   object-fit: cover;
-  filter: blur(14px) saturate(1.05);
+  filter: blur(5px) saturate(1.02);
   opacity: 0;
   transform: scale(1.05);
   animation: k-bgp 27s ease-in-out infinite;
@@ -3235,9 +3235,7 @@ body:has(.k-home)::before {
 .k-bgp-shade {
   position: absolute;
   inset: 0;
-  background:
-    radial-gradient(120% 80% at 50% 0%, rgba(109, 63, 242, 0.28), transparent 60%),
-    linear-gradient(180deg, rgba(10, 6, 22, 0.66), rgba(10, 6, 22, 0.56) 45%, rgba(10, 6, 22, 0.86));
+  background: linear-gradient(180deg, rgba(5, 5, 6, 0.5) 0%, rgba(5, 5, 6, 0.32) 42%, rgba(5, 5, 6, 0.74) 100%);
 }
 /* The form sits straight on the photo: no card, no orbiting border. */
 .k-stage .k-auth-card {
@@ -3260,7 +3258,12 @@ body:has(.k-home)::before {
 }
 .k-stage .k-auth-card .text-muted-foreground,
 .k-stage .k-auth-card label {
-  color: rgba(255, 255, 255, 0.72);
+  color: rgba(255, 255, 255, 0.85);
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.6);
+}
+.k-stage .text-muted-foreground {
+  color: rgba(255, 255, 255, 0.78);
+  text-shadow: 0 1px 12px rgba(0, 0, 0, 0.6);
 }
 .k-stage .k-auth-card input {
   height: 52px;
@@ -3272,7 +3275,7 @@ body:has(.k-home)::before {
   backdrop-filter: blur(10px);
 }
 .k-stage .k-auth-card input::placeholder {
-  color: rgba(255, 255, 255, 0.45);
+  color: rgba(255, 255, 255, 0.6);
 }
 .k-stage .k-auth-card input:focus-visible {
   border-color: rgba(201, 182, 255, 0.9);
