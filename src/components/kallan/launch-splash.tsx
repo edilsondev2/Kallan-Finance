@@ -20,8 +20,8 @@ type LaunchApi = {
 const LaunchContext = createContext<LaunchApi | null>(null);
 
 /** Time the drawn K stays on screen, and the fade that reveals the next page (matches .k-intro.out). */
-const HOLD_MS = 2600;
-const FADE_MS = 700;
+const HOLD_MS = 1500;
+const FADE_MS = 450;
 /** Longest the opening screen waits for the next page before fading anyway. */
 const MAX_WAIT_MS = 6000;
 
@@ -131,7 +131,7 @@ function WarpCanvas() {
     const loop = (now: number) => {
       const t = Math.max(0, now - t0) / 1000, dt = Math.max(0, Math.min(0.05, (now - last) / 1000));
       last = now;
-      const speed = 90 + 2600 * Math.pow(Math.min(t / 2.0, 1), 2.4);
+      const speed = 90 + 2600 * Math.pow(Math.min(t / 1.15, 1), 2.2);
       ctx.fillStyle = "rgba(5,3,12,0.28)";
       ctx.fillRect(0, 0, w, h);
       ctx.lineCap = "round";
