@@ -162,24 +162,6 @@ export function Overview() {
   const goals = data.goals.filter((g) => g.status === "active");
   const catById = new Map(data.categories.map((c) => [c.id, c]));
 
-ate onRetry={refetch} /></Page>;
-  if (isLoading || !data || !derived) return <Page><LoadingCards /></Page>;
-
-  const now = new Date();
-  const ref = monthKeyOf(now);
-  const position = financialPosition(data.accounts, data.investments, data.invoices, data.cards);
-  const month = monthSummary(data.transactions, ref);
-  const cats = categoryBreakdown(data.transactions, data.categories, ref);
-  const insights = generateInsights(data, ref);
-  const quality = dataQuality(data);
-  const variation = cashVariation(data.snapshots, data.accounts, 30, now);
-  const bills = upcomingInvoices(data, now);
-  const goals = data.goals.filter((g) => g.status === "active");
-  const catById = new Map(data.categories.map((c) => [c.id, c]));
-  const recent = [...data.transactions]
-    .sort((a, b) => b.occurred_on.localeCompare(a.occurred_on) || b.created_at.localeCompare(a.created_at))
-    .slice(0, 4);
-
   const fmt = (n: number) => (hidden ? "R$ ••••••" : formatBRL(n));
   const name = firstName(profile?.display_name);
   const rawUsed = month.income > 0 ? month.expenses / month.income : 0;
