@@ -163,6 +163,14 @@ export class MalvoProvider implements OpenFinanceProvider {
     const res = await malvo<{ accessToken: string }>('/connect_token', { method: 'POST', body: { options: base } });
     return { connectToken: res.accessToken };
   }
+  /** Direct item creation (POST /items): the CPF goes in `parameters`, so the user lands straight on the institution's authorization page. */
+  async createItem(userId: string, connectorId: number, cpf: string, returnUrl?: string) {
+    const body = { connectorId, parameters: { cpf }, clientUserId: userId, avoidDuplicates: true, ...(returnUrl ? { oauthRedirectUri: returnUrl } : {}) };
+    const item = await malvo<{ id?: string; connector?: { oauthUrl?: string | null }; oauthUrl?: string | null }>('/items', { method: 'POST', body });
+    if (!item?.id) throw new MalvoError(502, 'item sem id');
+    const url = item.connector?.oauthUrl ?? item.oauthUrl ?? null;
+    return { itemId: item.id, authUrl: typeof url === 'string' && url.startsWith('https://') ? url : null };
+  }
   getItem(id: string) { return malvo<ProviderItem>(`/items/${id}`); }
   async revokeConsent(id: string) { await malvo(`/items/${id}`, { method: 'DELETE' }); }
 }

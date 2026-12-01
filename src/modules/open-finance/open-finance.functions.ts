@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import type { OpenFinanceInstitution } from './provider';
-import { mapItemStatus, isOwnedRealItem, institutionExists } from './calculations';
+import { mapItemStatus, isOwnedRealItem, institutionExists, isValidCpf, onlyDigits } from './calculations';
 
 export const listOpenFinanceInstitutions = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async (): Promise<OpenFinanceInstitution[]> => {
   const { MalvoProvider } = await import('./malvo.server');
@@ -47,6 +47,30 @@ export const createConnectToken = createServerFn({ method: 'POST' })
     // The return address must be this app's own origin: never a caller-chosen site.
     const returnUrl = data.origin && new URL(data.origin).host === host ? `${data.origin}/open-finance?src=kallan` : undefined;
     return provider.createConnectToken(context.userId, returnUrl);
+  });
+
+/**
+ * Starts the connection with the CPF already informed, so the user goes straight to the institution (no Malvo screen).
+ * Returns authUrl=null when Malvo could not start it directly; the client then falls back to the Malvo widget.
+ * The CPF is sent once to Malvo and is neither stored nor logged.
+ */
+export const startDirectConnection = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ institutionId: z.string().regex(/^\d+$/), cpf: z.string().max(20).refine(isValidCpf), origin: z.string().regex(/^https:\/\/[a-z0-9.-]+(:\d+)?$/i).max(200) }).parse(d))
+  .handler(async ({ data, context }): Promise<{ itemId: string | null; authUrl: string | null }> => {
+    (await import('@/lib/rate-limit.server')).rateLimit(`startDirectConnection:${context.userId}`, 6, 60000);
+    const { MalvoProvider, sandboxAllowed } = await import('./malvo.server');
+    const provider = new MalvoProvider();
+    const institutions = await provider.listInstitutions();
+    if (!institutionExists(institutions, data.institutionId, sandboxAllowed())) throw new Error('Esta instituição não está habilitada para conexões reais.');
+    const { getRequest } = await import('@tanstack/react-start/server');
+    const host = getRequest()?.headers.get('x-forwarded-host') ?? getRequest()?.headers.get('host') ?? '';
+    if (new URL(data.origin).host !== host) return { itemId: null, authUrl: null };
+    try {
+      return await provider.createItem(context.userId, Number(data.institutionId), onlyDigits(data.cpf), `${data.origin}/open-finance?src=kallan`);
+    } catch {
+      return { itemId: null, authUrl: null };
+    }
   });
 
 const uuid = z.string().uuid();
