@@ -19,8 +19,22 @@ const MERCHANTS: [string, string][] = [
   ["subway", "subway.com"], ["starbucks", "starbucks.com.br"], ["kfc", "kfc.com.br"], ["outback", "outback.com.br"], ["smart fit", "smartfit.com.br"],
   ["smartfit", "smartfit.com.br"], ["latam", "latamairlines.com"], ["gol linhas", "voegol.com.br"], ["booking", "booking.com"],
   ["airbnb", "airbnb.com.br"], ["decolar", "decolar.com"], ["leroy merlin", "leroymerlin.com.br"], ["kabum", "kabum.com.br"], ["dafiti", "dafiti.com.br"],
-  ["sem parar", "semparar.com.br"], ["picpay", "picpay.com"], 
-  
+  ["sem parar", "semparar.com.br"], ["picpay", "picpay.com"],
+  // Banks and fintechs (Pix, TED, boletos paid to a bank)
+  ["nubank", "nubank.com.br"], ["nu pagamentos", "nubank.com.br"], ["nu financeira", "nubank.com.br"], ["itau", "itau.com.br"], ["bradesco", "bradesco.com.br"],
+  ["santander", "santander.com.br"], ["banco do brasil", "bb.com.br"], ["caixa economica", "caixa.gov.br"], ["banco inter", "inter.co"], ["c6 bank", "c6bank.com.br"],
+  ["btg", "btgpactual.com"], ["xp investimentos", "xpi.com.br"], ["sicredi", "sicredi.com.br"], ["sicoob", "sicoob.com.br"], ["safra", "safra.com.br"],
+  ["banrisul", "banrisul.com.br"], ["neon", "neon.com.br"], ["pagbank", "pagseguro.com.br"], ["pagseguro", "pagseguro.com.br"], ["will bank", "willbank.com.br"],
+  ["stone", "stone.com.br"], ["cora", "cora.com.br"], ["infinitepay", "infinitepay.io"], ["banco pan", "bancopan.com.br"], ["bmg", "bancobmg.com.br"],
+  ["original", "original.com.br"], ["bs2", "bs2.com"], ["daycoval", "daycoval.com.br"], ["99pay", "99app.com"], ["recargapay", "recargapay.com.br"],
+  // Utilities, telecom and public services (boletos)
+  ["neoenergia", "neoenergia.com"], ["neo energia", "neoenergia.com"], ["coelba", "neoenergia.com"], ["celpe", "neoenergia.com"], ["cosern", "neoenergia.com"],
+  ["enel", "enel.com.br"], ["cpfl", "cpfl.com.br"], ["cemig", "cemig.com.br"], ["light", "light.com.br"], ["copel", "copel.com"], ["energisa", "energisa.com.br"],
+  ["equatorial", "equatorialenergia.com.br"], ["celesc", "celesc.com.br"], ["rge", "rge-rs.com.br"], ["ceee", "ceee.com.br"], ["elektro", "elektro.com.br"],
+  ["sabesp", "sabesp.com.br"], ["sanepar", "sanepar.com.br"], ["copasa", "copasa.com.br"], ["cedae", "cedae.com.br"], ["embasa", "embasa.ba.gov.br"],
+  ["compesa", "compesa.com.br"], ["caesb", "caesb.df.gov.br"], ["comgas", "comgas.com.br"], ["naturgy", "naturgy.com.br"], ["tim", "tim.com.br"],
+  ["oi fibra", "oi.com.br"], ["net claro", "claro.com.br"], ["sky", "sky.com.br"], ["detran", "gov.br"], ["receita federal", "gov.br"], ["inss", "gov.br"],
+  ["gov br", "gov.br"], ["prefeitura", "gov.br"],
 ];
 
 const strip = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
