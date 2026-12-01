@@ -10,7 +10,7 @@ import { isRealInstitution, isTestInstitution } from './calculations';
 const BASE = 'https://api.malvo.io';
 let cached: { key: string; expires: number } | null = null;
 
-const ID_NAMES = ['MALVO_API_KEY_CLIENTID', 'MALVO_CLIENT_ID', 'Malvo'];
+const ID_NAMES = ['MALVO_API_KEY_CLIENTID', 'MALO_API_KEY_CLIENTID', 'MALVO_CLIENT_ID', 'Malvo'];
 const SECRET_NAMES = ['MALVO_API_KEY_SECRET', 'MALVO_API_KEY', 'Malvo2'];
 const envOf = (names: string[]) => [...new Set(names.map((n) => process.env[n]?.trim()).filter((v): v is string => !!v))];
 

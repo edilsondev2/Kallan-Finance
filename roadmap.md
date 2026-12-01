@@ -18,4 +18,4 @@
 - [x] Fotos do carrossel — 3 fotografias novas (retrato, duas empreendedoras, grupo de pessoas) publicadas e trocadas no carrossel; fotos carregam e o título fica legível em celular.
 - [x] Revisão das fotos pela referência — cenas de compras, floricultura e café com luz natural; removido o filtro violeta, preservados os textos e a abertura com o K.
 - [x] Ajuste solicitado — substituída a mulher no café por um homem, mantendo a cena natural.
-- [ ] Verificar por que as instituições da Malvo não carregam
+- [x] Verificar por que as instituições da Malvo não carregam
