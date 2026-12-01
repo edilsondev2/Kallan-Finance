@@ -20,10 +20,8 @@ type LaunchApi = {
 const LaunchContext = createContext<LaunchApi | null>(null);
 
 /** Time the drawn K stays on screen, and the fade that reveals the next page (matches .k-intro.out). */
-const HOLD_MS = 280;
+const HOLD_MS = 460;
 const FADE_MS = 220;
-/** Longest the opening screen waits for the next page before fading anyway. */
-const MAX_WAIT_MS = 2200;
 
 const reduced = () =>
   typeof window !== "undefined" &&
@@ -47,15 +45,6 @@ export function LaunchSplashProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => clearTimers, [clearTimers]);
 
-  const finish = useCallback(() => {
-    const run = pending.current;
-    pending.current = null;
-    seq.current += 1; // cancels a pending fade started by launch()
-    clearTimers();
-    setPhase("off");
-    run?.();
-  }, [clearTimers]);
-
   const launch = useCallback(
     (onFinish: () => void | Promise<unknown>) => {
       if (reduced()) {
@@ -66,20 +55,20 @@ export function LaunchSplashProvider({ children }: { children: ReactNode }) {
       const id = (seq.current += 1);
       pending.current = onFinish;
       setPhase("on");
-      // Navigation starts right away, in parallel with the iris opening, instead of after it. The cover stays at least HOLD_MS
-      // (so the opening reads as an animation) and at most MAX_WAIT_MS (safety cap), and leaves as soon as the destination is ready.
+      // Fixed, short and not tied to the destination or to any tap: navigation starts right away in the background and the cover
+      // always fades after HOLD_MS (the destination shows its own loading state if its data is not there yet).
       const run = pending.current;
       pending.current = null;
-      const ready = Promise.resolve()
+      void Promise.resolve()
         .then(() => run?.())
         .catch(() => undefined);
-      const hold = new Promise<void>((resolve) => timers.current.push(window.setTimeout(resolve, HOLD_MS)));
-      const cap = new Promise<void>((resolve) => timers.current.push(window.setTimeout(resolve, MAX_WAIT_MS)));
-      void Promise.race([Promise.all([ready, hold]), cap]).then(() => {
-        if (seq.current !== id) return;
-        setPhase("out");
-        timers.current.push(window.setTimeout(() => setPhase("off"), FADE_MS));
-      });
+      timers.current.push(
+        window.setTimeout(() => {
+          if (seq.current !== id) return;
+          setPhase("out");
+          timers.current.push(window.setTimeout(() => setPhase("off"), FADE_MS));
+        }, HOLD_MS),
+      );
     },
     [clearTimers],
   );
@@ -88,7 +77,7 @@ export function LaunchSplashProvider({ children }: { children: ReactNode }) {
     <LaunchContext.Provider value={{ launch, running: phase !== "off" }}>
       {children}
       {phase !== "off" && (
-        <div className={cn("k-iris", phase === "out" && "out")} aria-hidden="true" onClick={finish}>
+        <div className={cn("k-iris", phase === "out" && "out")} aria-hidden="true">
           <div className="k-iris-open">
             <div className="k-iris-light" />
             <div className="k-iris-sweep" />

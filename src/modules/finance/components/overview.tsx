@@ -282,6 +282,11 @@ ate onRetry={refetch} /></Page>;
               <PillIcon />
               {pillText}
             </div>
+            {position.netWorth < 0 && !hidden && (
+              <p className="mx-auto mt-3 max-w-xs text-center text-xs leading-relaxed text-white/60">
+                Negativo porque o que você deve ({formatBRL(position.obligations + Math.max(0, -position.availableCash))}) é maior que o que você tem ({formatBRL(position.assets)}). Contas {formatBRL(position.availableCash)} · Investimentos {formatBRL(position.investmentsTotal)} · Faturas {formatBRL(position.obligations)}.
+              </p>
+            )}
           </div>
 
           <div className="k-hx-acts">
