@@ -10,29 +10,41 @@ import { isRealInstitution, isTestInstitution } from './calculations';
 const BASE = 'https://api.malvo.io';
 let cached: { key: string; expires: number } | null = null;
 
-const credentials = createServerOnlyFn(() => {
-  const pick = (...names: string[]) => names.map((n) => process.env[n]?.trim()).find((v) => !!v);
-  const clientId = pick('MALVO_API_KEY_CLIENTID', 'MALVO_CLIENT_ID', 'Malvo');
-  const clientSecret = pick('MALVO_API_KEY_SECRET', 'MALVO_API_KEY', 'Malvo2');
-  if (!clientId || !clientSecret) throw new Error('Credenciais do Open Finance não configuradas.');
-  return { clientId, clientSecret };
+const ID_NAMES = ['MALVO_API_KEY_CLIENTID', 'MALVO_CLIENT_ID', 'Malvo'];
+const SECRET_NAMES = ['MALVO_API_KEY_SECRET', 'MALVO_API_KEY', 'Malvo2'];
+const envOf = (names: string[]) => [...new Set(names.map((n) => process.env[n]?.trim()).filter((v): v is string => !!v))];
+
+/** Which credential secrets exist (names only, never values), for the technical details on the empty state. */
+export const credentialStatus = () => ({
+  clientId: ID_NAMES.filter((n) => !!process.env[n]?.trim()),
+  secret: SECRET_NAMES.filter((n) => !!process.env[n]?.trim()),
 });
 
 async function apiKey(force = false): Promise<string> {
   if (!force && cached && cached.expires > Date.now()) return cached.key;
-  const res = await fetch(`${BASE}/auth`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': 'KallanFinance/1.0' },
-    body: JSON.stringify(credentials()),
-  });
-  if (!res.ok) {
-    console.error('[malvo] auth failed', res.status);
-    throw new Error('Não foi possível autenticar no provedor de Open Finance.');
+  const ids = envOf(ID_NAMES);
+  const secrets = envOf(SECRET_NAMES);
+  if (!ids.length || !secrets.length) throw new MalvoError(0, 'credenciais ausentes');
+  // The secret names are ambiguous (MALVO_API_KEY may hold the clientSecret or something else), so each distinct pair is tried until one authenticates.
+  let lastStatus = 0;
+  for (const clientId of ids) {
+    for (const clientSecret of secrets) {
+      const res = await fetch(`${BASE}/auth`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json', 'User-Agent': 'KallanFinance/1.0' },
+        body: JSON.stringify({ clientId, clientSecret }),
+      });
+      if (res.ok) {
+        const body = (await res.json()) as { apiKey?: string };
+        if (!body.apiKey) throw new MalvoError(res.status, 'resposta sem apiKey');
+        cached = { key: body.apiKey, expires: Date.now() + 100 * 60_000 };
+        return body.apiKey;
+      }
+      lastStatus = res.status;
+      console.error('[malvo] auth failed', res.status);
+    }
   }
-  const body = (await res.json()) as { apiKey?: string };
-  if (!body.apiKey) throw new Error('Resposta inválida do provedor de Open Finance.');
-  cached = { key: body.apiKey, expires: Date.now() + 100 * 60_000 };
-  return body.apiKey;
+  throw new MalvoError(lastStatus, 'autenticação recusada');
 }
 
 /** Test mode: set the server secret OPEN_FINANCE_SANDBOX=true to list Malvo's sandbox institutions. Off by default. */
@@ -110,6 +122,12 @@ export class MalvoProvider implements OpenFinanceProvider {
     try {
       for (const c of await fetchConnectors('isOpenFinance=true&countries=BR')) {
         if (isRealInstitution(c)) out.push({ id: String(c.id), name: c.name, sandbox: false, products: toProducts(c), ...img(c) });
+      }
+      if (!out.length) {
+        // The strict filters returned nothing usable: retry without server-side filters and with a slightly looser (still real, Open Finance, Brazil) check.
+        for (const c of await fetchConnectors('')) {
+          if (c.isSandbox === false && c.isOpenFinance === true && (c.country ?? 'BR') === 'BR' && c.type !== 'BUSINESS_BANK') out.push({ id: String(c.id), name: c.name, sandbox: false, products: toProducts(c), ...img(c) });
+        }
       }
     } catch (e) {
       if (!sandboxAllowed()) throw e; // in test mode a failing real listing must not hide the test institutions

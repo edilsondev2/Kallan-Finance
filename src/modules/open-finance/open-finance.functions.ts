@@ -24,11 +24,12 @@ export const getInstitutionLogos = createServerFn({ method: 'GET' }).middleware(
 
 /** Technical detail for the empty state: is test mode on, and what does Malvo return per listing variant. */
 export const openFinanceDiagnostics = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async () => {
-  const { probeConnectors, sandboxAllowed } = await import('./malvo.server');
+  const { probeConnectors, sandboxAllowed, credentialStatus } = await import('./malvo.server');
+  const creds = credentialStatus();
   try {
-    return { sandboxMode: sandboxAllowed(), probes: await probeConnectors() };
+    return { sandboxMode: sandboxAllowed(), creds, probes: await probeConnectors() };
   } catch {
-    return { sandboxMode: sandboxAllowed(), probes: [] };
+    return { sandboxMode: sandboxAllowed(), creds, probes: [] };
   }
 });
 
