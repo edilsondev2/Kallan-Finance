@@ -8,7 +8,8 @@ import { Button } from "@/components/ui/button";
 import { useUserId } from "@/modules/auth/auth-context";
 import { cn } from "@/lib/utils";
 import type { OpenFinanceInstitution } from "./provider";
-import { createConnectToken, listOpenFinanceInstitutions, openFinanceDiagnostics, registerConnection } from "./open-finance.functions";
+import { createConnectToken, listOpenFinanceInstitutions, openFinanceDiagnostics, registerConnection, startDirectConnection } from "./open-finance.functions";
+import { formatCpf, isValidCpf, maskCpf } from "./calculations";
 import { openMalvoWidget } from "./widget";
 import { InstitutionAvatar } from "@/components/kallan/institution-avatar";
 
@@ -34,6 +35,7 @@ export function ConnectFlow({ onClose }: { onClose: () => void }) {
   const listFn = useServerFn(listOpenFinanceInstitutions);
   const tokenFn = useServerFn(createConnectToken);
   const registerFn = useServerFn(registerConnection);
+  const directFn = useServerFn(startDirectConnection);
   const diagFn = useServerFn(openFinanceDiagnostics);
 
   const [step, setStep] = useState<Step>("bank");
@@ -45,6 +47,8 @@ export function ConnectFlow({ onClose }: { onClose: () => void }) {
   const [testRun, setTestRun] = useState(false);
   const [summary, setSummary] = useState<string | null>(null);
   const [failDetail, setFailDetail] = useState<string | null>(null);
+  const [cpf, setCpf] = useState("");
+  const cpfOk = isValidCpf(cpf);
 
   const institutions = useQuery({ queryKey: ["of-institutions", userId], queryFn: () => listFn(), staleTime: 5 * 60_000 });
   const all = institutions.data ?? [];
@@ -102,6 +106,16 @@ export function ConnectFlow({ onClose }: { onClose: () => void }) {
     if (!picked) return;
     setStep("authorizing");
     try {
+      // With a valid CPF the connection starts here and the user goes straight to the institution (no provider screen).
+      if (cpfOk && window.location.protocol === "https:") {
+        const direct = await directFn({ data: { institutionId: picked.id, cpf, origin: window.location.origin } });
+        if (direct.authUrl) {
+          setCpf("");
+          window.location.assign(direct.authUrl);
+          return;
+        }
+        // Could not start directly: fall back to the Malvo window below.
+      }
       const { connectToken } = await tokenFn({ data: { institutionId: picked.id, origin: window.location.protocol === "https:" ? window.location.origin : undefined } });
       let finished = false;
       await openMalvoWidget({
@@ -176,7 +190,7 @@ export function ConnectFlow({ onClose }: { onClose: () => void }) {
 
         <div className="k-cn-list" aria-live="polite">
           {institutions.isLoading ? (
-            Array.from({ length: 5 }).map((_, i) => <div key={i} className="k-cn-bank skeleton" style={{ height: 76 }} />)
+            Array.from({ length: 5 }).map((_, i) => <div key={i} className="k-cn-bank skeleton" style={{ height: 96 }} />)
           ) : institutions.isError ? (
             <div className="k-cn-empty">
               <b>Não foi possível carregar as instituições.</b>
@@ -249,12 +263,27 @@ export function ConnectFlow({ onClose }: { onClose: () => void }) {
                       <small>{picked.products.join(", ")} · Somente leitura · Validade definida pela instituição</small>
                     </div>
                   </div>
-                  <Button variant="hero" size="lg" className="mt-5 w-full" onClick={() => void proceed()}>
+                  <label className="k-cn-cpf">
+                    <span>Seu CPF</span>
+                    <input
+                      value={cpf}
+                      onChange={(e) => setCpf(formatCpf(e.target.value))}
+                      inputMode="numeric"
+                      autoComplete="off"
+                      placeholder="000.000.000-00"
+                      aria-invalid={cpf.length >= 14 && !cpfOk}
+                      maxLength={14}
+                    />
+                    <small className={cn(cpf.length >= 14 && !cpfOk && "bad")}>
+                      {cpfOk ? `CPF ${maskCpf(cpf)} · enviado só para iniciar a conexão, não fica guardado.` : cpf.length >= 14 ? "CPF inválido. Confira os números." : "Usamos o CPF para ir direto à sua instituição."}
+                    </small>
+                  </label>
+                  <Button variant="hero" size="lg" className="mt-5 w-full" disabled={!cpfOk} onClick={() => void proceed()}>
                     Continuar
                   </Button>
                   <p className="k-cn-foot">
                     <ShieldCheck aria-hidden="true" />
-                    {picked.sandbox ? "Ambiente de testes: os dados importados ficam marcados como \"teste\" e podem ser removidos a qualquer momento. " : ""}Uma janela segura da Malvo vai abrir para você autorizar em {picked.name}. O Kallan nunca pede nem guarda sua senha bancária.
+                    {picked.sandbox ? "Ambiente de testes: os dados importados ficam marcados como \"teste\" e podem ser removidos a qualquer momento. " : ""}Você será levado ao canal seguro de {picked.name} para autorizar. O Kallan nunca pede nem guarda sua senha bancária.
                   </p>
                 </div>
               )}

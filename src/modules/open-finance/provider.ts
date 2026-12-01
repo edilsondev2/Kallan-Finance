@@ -8,6 +8,7 @@ export interface ProviderItem {
 export interface OpenFinanceProvider {
   listInstitutions(): Promise<OpenFinanceInstitution[]>;
   createConnectToken(userId: string, returnUrl?: string): Promise<{ connectToken: string }>;
+  createItem(userId: string, connectorId: number, cpf: string, returnUrl?: string): Promise<{ itemId: string; authUrl: string | null }>;
   getItem(itemId: string): Promise<ProviderItem>;
   revokeConsent(itemId: string): Promise<void>;
 }

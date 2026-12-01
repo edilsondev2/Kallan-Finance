@@ -2522,42 +2522,46 @@
   .k-cn-list {
     display: flex;
     flex-direction: column;
-    gap: 12px;
-    margin-top: 22px;
+    gap: 6px;
+    margin-top: 28px;
   }
   .k-cn-bank {
     display: flex;
     align-items: center;
-    gap: 16px;
+    gap: 20px;
     width: 100%;
-    padding: 14px 16px;
-    border-radius: 22px;
+    padding: 14px 8px;
+    border-radius: 0;
     text-align: left;
-    background: var(--surface);
-    border: 1px solid var(--border);
-    transition:
-      background 0.2s,
-      border-color 0.2s,
-      transform 0.2s;
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    transition: opacity 0.2s, transform 0.2s;
   }
   .k-cn-bank:hover {
-    background: var(--surface);
-    border-color: var(--border-strong);
-    transform: translateX(3px);
+    background: transparent;
+    transform: none;
   }
   .k-cn-bank:active {
-    transform: scale(0.985);
+    transform: scale(0.98);
+    opacity: 0.8;
   }
   .k-cn-bank > svg {
     width: 18px;
     height: 18px;
     flex: none;
     color: var(--subtle-foreground);
-    transition: transform 0.2s;
   }
-  .k-cn-bank:hover > svg {
-    transform: translateX(3px);
-    color: var(--foreground);
+  .k-cn-bank .k-cn-av {
+    width: 68px !important;
+    height: 68px !important;
+    font-size: 24px !important;
+    box-shadow: none;
+  }
+  .k-cn-bank .k-cn-logo img {
+    padding: 10px;
   }
   .k-cn-bank-body {
     flex: 1;
@@ -2565,7 +2569,7 @@
   }
   .k-cn-bank-body b {
     display: block;
-    font: 600 18px/1.25 var(--font-display);
+    font: 500 20px/1.25 var(--font-display);
   }
   .k-cn-bank-body small {
     display: block;
@@ -4520,3 +4524,11 @@ a[class*="k-"] {
   stroke-dashoffset: 0;
   animation: none;
 }
+
+.k-cn-cpf { display: block; margin-top: 18px; }
+.k-cn-cpf span { display: block; margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--muted-foreground); }
+.k-cn-cpf input { width: 100%; padding: 15px 16px; border-radius: 16px; background: var(--surface); border: 1px solid var(--border-strong); color: var(--foreground); font: 600 20px/1.2 var(--font-display); letter-spacing: 0.04em; outline: none; }
+.k-cn-cpf input:focus { border-color: var(--primary, #7c4dff); }
+.k-cn-cpf input[aria-invalid="true"] { border-color: var(--destructive, #ef4444); }
+.k-cn-cpf small { display: block; margin-top: 8px; font-size: 12.5px; color: var(--muted-foreground); }
+.k-cn-cpf small.bad { color: var(--destructive, #ef4444); }
