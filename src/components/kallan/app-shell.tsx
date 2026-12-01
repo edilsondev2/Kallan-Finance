@@ -10,6 +10,7 @@ import { KallanChatProvider, useKallanChat } from "./kallan-chat";
 import { MORE_NAV, PRIMARY_NAV } from "./nav-config";
 import { WelcomeCarousel } from "@/modules/auth/welcome-carousel";
 import { useLaunchSplash } from "./launch-splash";
+import { useRecoverConnections } from "@/modules/open-finance/use-recover-connections";
 
 function isActive(pathname: string, to: string) {
   return pathname === to || pathname.startsWith(to + "/");
@@ -165,6 +166,7 @@ function Intro() {
 }
 
 export function AppShell({ children }: { children: ReactNode }) {
+  useRecoverConnections();
   // The page container is keyed by the path that is actually on screen. `useLocation()` already holds the NEXT path while the
   // destination loads, which remounted the old page (the home "reloaded") before the new one appeared.
   const shownPath = useRouterState({ select: (st) => st.resolvedLocation?.pathname ?? st.location.pathname });

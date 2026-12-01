@@ -1,4 +1,4 @@
-import { MerchantLogo } from "@/components/kallan/merchant-logo";
+import { TxLogo } from "@/components/kallan/tx-logo";
 import { useEffect, useMemo, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowDownRight, ArrowUpRight, Bell, ChevronRight, Eye, EyeOff, Landmark, Plus, Sparkles, Target } from "lucide-react";
@@ -16,7 +16,7 @@ import { useHideValues, useMyProfile } from "@/modules/settings/queries";
 import { cn } from "@/lib/utils";
 import { firstName, formatBRL, formatDate, formatDateTime, formatPercent, greeting, monthLabel, toNumber } from "@/lib/format";
 import { useFinanceData } from "../queries";
-import type { FinanceData } from "../types";
+import type { FinanceData, Transaction } from "../types";
 import {
   cashVariation,
   categoryBreakdown,
@@ -130,8 +130,40 @@ export function Overview() {
   const [activeCat, setActiveCat] = useState<string | null>(null);
   const [allCats, setAllCats] = useState(false);
 
+  const derived = useMemo(() => {
+    if (!data) return null;
+    const now = new Date();
+    const ref = monthKeyOf(now);
+    // Top 4 by date in one pass (no full sort of the history).
+    const newer = (a: Transaction, b: Transaction) => b.occurred_on.localeCompare(a.occurred_on) || b.created_at.localeCompare(a.created_at);
+    const recent: Transaction[] = [];
+    for (const t of data.transactions) {
+      if (recent.length === 4 && newer(t, recent[3] as Transaction) >= 0) continue;
+      recent.push(t);
+      recent.sort(newer);
+      if (recent.length > 4) recent.pop();
+    }
+    return {
+      now, ref, recent,
+      position: financialPosition(data.accounts, data.investments, data.invoices, data.cards),
+      month: monthSummary(data.transactions, ref),
+      cats: categoryBreakdown(data.transactions, data.categories, ref),
+      insights: generateInsights(data, ref),
+      quality: dataQuality(data),
+      variation: cashVariation(data.snapshots, data.accounts, 30, now),
+      bills: upcomingInvoices(data, now),
+    };
+  }, [data]);
+
   if (isError) return <Page><ErrorState onRetry={refetch} /></Page>;
-  if (isLoading || !data) return <Page><LoadingCards /></Page>;
+  if (isLoading || !data || !derived) return <Page><LoadingCards /></Page>;
+
+  const { now, ref, recent, position, month, cats, insights, quality, variation, bills } = derived;
+  const goals = data.goals.filter((g) => g.status === "active");
+  const catById = new Map(data.categories.map((c) => [c.id, c]));
+
+ate onRetry={refetch} /></Page>;
+  if (isLoading || !data || !derived) return <Page><LoadingCards /></Page>;
 
   const now = new Date();
   const ref = monthKeyOf(now);
@@ -466,7 +498,7 @@ export function Overview() {
                 const income = t.direction === "in" && t.type !== "transfer";
                 return (
                   <div key={t.id} className="k-tx">
-                    <MerchantLogo description={t.description} size={42} className="rounded-[14px]" fallback={<CategoryIcon icon={cat?.icon} color={cat?.color} className="size-[42px] rounded-[14px]" />} />
+                    <TxLogo tx={t} size={42} fallback={<CategoryIcon icon={cat?.icon} color={cat?.color} className="size-[42px] rounded-[14px]" />} />
                     <div className="k-tx-main">
                       <div className="k-tx-name">{t.description}</div>
                       <div className="k-tx-meta">

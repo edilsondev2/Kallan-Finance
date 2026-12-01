@@ -1,7 +1,8 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
+import { LegalLink } from "@/components/kallan/legal";
 import { Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUp, AudioLines, Briefcase, Check, ChevronRight, Clock, Landmark, Mic, Plus, Receipt, Settings, Sparkles, Square, Users, X } from "lucide-react";
+import { ArrowUp, Briefcase, Check, ChevronRight, Clock, Landmark, Mic, Plus, Receipt, Settings, Sparkles, Square, Users, X } from "lucide-react";
 import { useSpeechInput, type SpeechError } from "@/lib/use-speech-input";
 import { toast } from "sonner";
 import { useUserId } from "@/modules/auth/auth-context";
@@ -11,8 +12,6 @@ import { buildReply, SUGGESTIONS, type Block, type MiniRow } from "@/modules/int
 import { firstName } from "@/lib/format";
 import { CategoryIcon } from "./category-icon";
 import { KallanOrb, type OrbState } from "./orb";
-import { VoiceMode, type VoiceBot } from "./voice-mode";
-import { unlockAudio } from "@/lib/tts-player";
 import { askKallan } from "@/modules/intelligence/ai.functions";
 import { useTypewriter } from "@/lib/use-typewriter";
 import { cn } from "@/lib/utils";
@@ -255,7 +254,6 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
   const typing = think !== null;
   const [speakingId, setSpeakingId] = useState<number | null>(null);
   const [sheet, setSheet] = useState<null | "menu" | "history">(null);
-  const [vm, setVm] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const timers = useRef<number[]>([]);
@@ -273,7 +271,7 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
   const asking = useRef(false);
 
   const ask = useCallback(
-    (raw: string, viaVoice = false): boolean => {
+    (raw: string): boolean => {
       const q = raw.trim();
       if (!q || asking.current) return false;
       asking.current = true;
@@ -290,7 +288,7 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
       void (async () => {
         let blocks: Block[];
         try {
-          const r = await askKallan({ data: { messages: history, name, voice: viaVoice, hidden } });
+          const r = await askKallan({ data: { messages: history, name, hidden } });
           blocks = textToBlocks(r.text);
           if (!blocks.length) throw new Error("empty");
         } catch (e) {
@@ -299,12 +297,11 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
           blocks = buildReply(q, { data: resolved?.data ?? null, mode: resolved?.mode ?? "empty", now: new Date(), hidden, name, failed: finance.isError });
         }
         const wait = Math.max(0, 1500 - (Date.now() - started));
-        await new Promise((res) => timers.current.push(window.setTimeout(res, wait)));
+        await new Promise((res) => window.setTimeout(res, wait)); // not tracked: closing the chat must not swallow the answer
         window.clearInterval(tick);
         asking.current = false;
-        if (!alive.current) return;
         setMessages((m) => [...m, { id: nextId.current++, role: "bot", blocks, fresh: true }]);
-        setThink(null);
+        if (alive.current) setThink(null);
       })();
       return true;
     },
@@ -330,8 +327,7 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
     document.body.style.overflow = "hidden";
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== "Escape") return;
-      if (vm) setVm(false);
-      else if (sheet) setSheet(null);
+      if (sheet) setSheet(null);
       else onClose();
     };
     document.addEventListener("keydown", onKey);
@@ -340,7 +336,7 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
       document.body.style.overflow = prev;
       document.removeEventListener("keydown", onKey);
     };
-  }, [sheet, vm, onClose]);
+  }, [sheet, onClose]);
 
   useEffect(() => () => timers.current.forEach((t) => window.clearTimeout(t)), []);
 
@@ -354,17 +350,6 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
     onFinal: (t) => ask(t.slice(0, 200)),
     onError: (e) => toast(VOICE_ERRORS[e]),
   });
-
-  const lastMsg = messages[messages.length - 1];
-  const lastBot = useMemo<VoiceBot>(() => (lastMsg && lastMsg.role === "bot" ? { id: lastMsg.id, text: speechText(lastMsg.blocks ?? []) } : null), [lastMsg]);
-  const thinkingLabel = think ? (think.steps[Math.min(think.done, think.steps.length - 1)] ?? null) : null;
-  function openVoiceMode() {
-    if (!voice.supported) { toast(VOICE_ERRORS.unsupported); return; }
-    // Browsers only let a page talk after a tap: "prime" the speech engine here, in the tap itself.
-    try { window.speechSynthesis?.speak(new SpeechSynthesisUtterance("")); } catch { /* ignore */ }
-    unlockAudio();
-    setVm(true);
-  }
 
   const started = messages.length > 0;
   const orbState: OrbState = voice.listening ? "listening" : typing ? "thinking" : speakingId !== null ? "speaking" : "idle";
@@ -509,20 +494,13 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
                 maxLength={200}
               />
             )}
-            {!voice.listening && !text.trim() && (
-              <button type="button" className="k-cbtn k-vmbtn" onClick={openVoiceMode} aria-label="Conversar por voz">
-                <AudioLines />
-              </button>
-            )}
             <button type="submit" className={cn("k-send", voice.listening && "rec")} aria-label={voice.listening ? "Parar e enviar" : text.trim() ? "Enviar mensagem" : "Falar por voz"}>
               {voice.listening ? <Square /> : text.trim() ? <ArrowUp /> : <Mic />}
             </button>
           </form>
-          <p className="k-chat-note">A Kallan é uma IA e usa os números do seu app. Ela pode errar: confira valores importantes.</p>
+          <p className="k-chat-note">A Kallan é uma IA e usa os números do seu app. Ela pode errar: confira valores importantes. <LegalLink doc="ia">Saiba mais</LegalLink></p>
         </div>
       </div>
-
-      {vm && <VoiceMode ask={(q) => ask(q, true)} thinkingLabel={thinkingLabel} lastBot={lastBot} onClose={() => setVm(false)} />}
 
       {sheet && (
         <div

@@ -67,7 +67,9 @@ export const startDirectConnection = createServerFn({ method: 'POST' })
     const host = getRequest()?.headers.get('x-forwarded-host') ?? getRequest()?.headers.get('host') ?? '';
     if (new URL(data.origin).host !== host) return { itemId: null, authUrl: null };
     try {
-      return await provider.createItem(context.userId, Number(data.institutionId), onlyDigits(data.cpf), `${data.origin}/open-finance?src=kallan`);
+      const created = await provider.createItem(context.userId, Number(data.institutionId), onlyDigits(data.cpf), `${data.origin}/open-finance?src=kallan`);
+      await rememberPending(context.userId, created.itemId);
+      return created;
     } catch {
       return { itemId: null, authUrl: null };
     }
@@ -84,32 +86,27 @@ async function loadConnection(id: string, userId: string) {
   return { ...data, provider_item_id: data.provider_item_id };
 }
 
-/** Records an item the user just authorized, then imports its data. Trusts only what the provider returns for it. */
-export const registerConnection = createServerFn({ method: 'POST' })
-  .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ itemId: uuid }).parse(d))
-  .handler(async ({ data, context }) => {
-    (await import('@/lib/rate-limit.server')).rateLimit(`registerConnection:${context.userId}`, 10, 60000);
+async function registerItem(userId: string, itemId: string) {
     const { MalvoProvider, MalvoError, sandboxAllowed } = await import('./malvo.server');
     const { syncConnection } = await import('./sync.server');
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-    const item = await new MalvoProvider().getItem(data.itemId);
+    const item = await new MalvoProvider().getItem(itemId);
     const status = mapItemStatus(item);
     const sandbox = item.connector.isSandbox === true;
     // A sandbox item is accepted only in test mode and only for its owner; it is stored under its own provider name so it can never pass for a real bank.
-    const owner = item.clientUserId == null || item.clientUserId === '' ? 'missing' : item.clientUserId === context.userId ? 'match' : 'mismatch';
+    const owner = item.clientUserId == null || item.clientUserId === '' ? 'missing' : item.clientUserId === userId ? 'match' : 'mismatch';
     // Sandbox items may come back without clientUserId; the item id is an unguessable UUID obtained from the widget session, and test mode only holds fake data.
-    const allowed = sandbox ? sandboxAllowed() && (owner === 'match' || owner === 'missing') : isOwnedRealItem(item, context.userId);
+    const allowed = sandbox ? sandboxAllowed() && (owner === 'match' || owner === 'missing') : isOwnedRealItem(item, userId);
     if (!allowed) {
       console.error('[open-finance] register rejected', { sandbox, owner, testMode: sandboxAllowed(), isSandbox: item.connector.isSandbox });
       throw new Error(`Conexão não pertence a esta conta (sandbox=${String(item.connector.isSandbox)}, dono=${owner}, modo teste=${sandboxAllowed() ? 'ligado' : 'desligado'}).`);
     }
     // Never take over an item that is already stored for another account.
     const existing = await supabaseAdmin.from('of_connections').select('user_id').eq('provider', sandbox ? 'malvo_sandbox' : 'malvo').eq('provider_item_id', item.id).maybeSingle();
-    if (existing.data && existing.data.user_id !== context.userId) throw new Error('Conexão não pertence a esta conta.');
+    if (existing.data && existing.data.user_id !== userId) throw new Error('Conexão não pertence a esta conta.');
     const { data: row, error } = await supabaseAdmin
       .from('of_connections')
-      .upsert({ user_id: context.userId, provider: sandbox ? 'malvo_sandbox' : 'malvo', provider_item_id: item.id, institution_name: item.connector.name, status, status_detail: item.executionStatus ?? null, last_sync_at: item.lastUpdatedAt ?? null }, { onConflict: 'provider,provider_item_id' })
+      .upsert({ user_id: userId, provider: sandbox ? 'malvo_sandbox' : 'malvo', provider_item_id: item.id, institution_name: item.connector.name, status, status_detail: item.executionStatus ?? null, last_sync_at: item.lastUpdatedAt ?? null }, { onConflict: 'provider,provider_item_id' })
       .select('id, user_id, provider, provider_item_id, institution_name, status')
       .single();
     if (error || !row?.provider_item_id) throw new Error('Não foi possível salvar a conexão.');
@@ -123,7 +120,65 @@ export const registerConnection = createServerFn({ method: 'POST' })
         syncError = 'A importação dos dados falhou. Use "Atualizar dados" para tentar de novo.';
       }
     }
-    return { id: row.id, status: row.status, sandbox, sync, syncError, providerStatus: item.status, providerExecution: item.executionStatus ?? null };
+    return { id: row.id, institutionName: item.connector.name, status: row.status, sandbox, sync, syncError, providerStatus: item.status, providerExecution: item.executionStatus ?? null };
+}
+
+/** Records an item the user just authorized, then imports its data. Trusts only what the provider returns for it. */
+export const registerConnection = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ itemId: uuid }).parse(d))
+  .handler(async ({ data, context }) => {
+    (await import('@/lib/rate-limit.server')).rateLimit(`registerConnection:${context.userId}`, 10, 60000);
+    const r = await registerItem(context.userId, data.itemId);
+    await forgetPending(context.userId, data.itemId);
+    return r;
+  });
+
+type Pending = { id: string; at: number };
+const PENDING_TTL = 48 * 3600_000;
+/** Items started but not yet registered live in the user's app_metadata (no schema change), so they survive the user returning in another browser/tab. */
+async function readPending(userId: string): Promise<Pending[]> {
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const { data } = await supabaseAdmin.auth.admin.getUserById(userId);
+  const list = (data.user?.app_metadata as Record<string, unknown> | undefined)?.['pending_items'];
+  return Array.isArray(list) ? (list as Pending[]).filter((p) => typeof p?.id === 'string' && typeof p?.at === 'number' && Date.now() - p.at < PENDING_TTL).slice(-5) : [];
+}
+async function writePending(userId: string, list: Pending[]) {
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  await supabaseAdmin.auth.admin.updateUserById(userId, { app_metadata: { pending_items: list } });
+}
+async function rememberPending(userId: string, itemId: string) {
+  try { await writePending(userId, [...(await readPending(userId)).filter((p) => p.id !== itemId), { id: itemId, at: Date.now() }]); } catch (e) { console.error('[open-finance] remember pending failed', e instanceof Error ? e.message : e); }
+}
+async function forgetPending(userId: string, itemId: string) {
+  try { const cur = await readPending(userId); if (cur.some((p) => p.id === itemId)) await writePending(userId, cur.filter((p) => p.id !== itemId)); } catch { /* best effort */ }
+}
+
+/**
+ * Finishes connections the person authorized but that never got registered (they came back in a different browser than the installed app).
+ * Called when the app opens or returns to the foreground; imports the data in the background.
+ */
+export const recoverPendingConnections = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<{ recovered: string[] }> => {
+    (await import('@/lib/rate-limit.server')).rateLimit(`recoverPending:${context.userId}`, 6, 60000);
+    const pending = await readPending(context.userId);
+    if (!pending.length) return { recovered: [] };
+    const { MalvoProvider } = await import('./malvo.server');
+    const provider = new MalvoProvider();
+    const recovered: string[] = [];
+    const keep: Pending[] = [];
+    for (const p of pending) {
+      try {
+        const st = mapItemStatus(await provider.getItem(p.id));
+        if (st === 'completed' || st === 'syncing' || st === 'verifying') {
+          const r = await registerItem(context.userId, p.id);
+          recovered.push(r.institutionName ?? 'sua instituição');
+        } else if (st !== 'failed') keep.push(p);
+      } catch { keep.push(p); }
+    }
+    await writePending(context.userId, keep).catch(() => undefined);
+    return { recovered };
   });
 
 /** Re-reads the item status from Malvo and imports the latest data. */

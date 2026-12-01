@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
+import { LegalLink } from "@/components/kallan/legal";
 import { createPortal } from "react-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useServerFn } from "@tanstack/react-start";
@@ -283,7 +284,7 @@ export function ConnectFlow({ onClose }: { onClose: () => void }) {
                   </Button>
                   <p className="k-cn-foot">
                     <ShieldCheck aria-hidden="true" />
-                    {picked.sandbox ? "Ambiente de testes: os dados importados ficam marcados como \"teste\" e podem ser removidos a qualquer momento. " : ""}Você será levado ao canal seguro de {picked.name} para autorizar. O Kallan nunca pede nem guarda sua senha bancária.
+                    {picked.sandbox ? "Ambiente de testes: os dados importados ficam marcados como \"teste\" e podem ser removidos a qualquer momento. " : ""}Você será levado ao canal seguro de {picked.name} para autorizar. O Kallan nunca pede nem guarda sua senha bancária. Ao continuar você autoriza a leitura dos dados (<LegalLink doc="openfinance">saiba mais</LegalLink>).
                   </p>
                 </div>
               )}

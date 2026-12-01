@@ -5,6 +5,7 @@ import { ArrowLeft, Loader2, Mail, ShieldCheck, Sparkles, Target, Wallet } from 
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { lovable } from "@/integrations/lovable/index";
+import { LegalLink } from "@/components/kallan/legal";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -241,6 +242,11 @@ function AuthPage() {
                       >
                         <Input id="password" type="password" autoComplete={view === "criar" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} aria-invalid={!!errors["password"]} placeholder="••••••••" />
                       </Field>
+                    )}
+                    {view === "criar" && (
+                      <p className="text-center text-xs text-muted-foreground">
+                        Ao criar a conta você concorda com os <LegalLink doc="termos">Termos de uso</LegalLink> e a <LegalLink doc="privacidade">Política de privacidade</LegalLink>.
+                      </p>
                     )}
                     <Button type="submit" variant="hero" size="lg" className="w-full" disabled={busy}>
                       {busy && <Loader2 className="animate-spin" />}
