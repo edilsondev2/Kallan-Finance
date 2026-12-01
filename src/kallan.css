@@ -4532,3 +4532,13 @@ a[class*="k-"] {
 .k-cn-cpf input[aria-invalid="true"] { border-color: var(--destructive, #ef4444); }
 .k-cn-cpf small { display: block; margin-top: 8px; font-size: 12.5px; color: var(--muted-foreground); }
 .k-cn-cpf small.bad { color: var(--destructive, #ef4444); }
+
+/* Connect list: no pixel/purple glow (it scrolled with the content), and rows never shrink into each other. */
+.k-cn > .k-px { display: none; }
+.k-cn-list { flex: none; }
+.k-cn-list > .k-cn-bank {
+  flex: none;
+  height: auto;
+  min-height: 92px;
+  white-space: normal;
+}
