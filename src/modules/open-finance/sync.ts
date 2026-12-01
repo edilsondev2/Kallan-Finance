@@ -22,7 +22,15 @@ export const money = (n: number | null | undefined) => (typeof n === 'number' &&
 const clip = (s: string | null | undefined, max: number, fallback: string) => ((s ?? '').trim() || fallback).slice(0, max);
 /** Calendar date in Brazil (UTC-3), so late-evening items do not land on tomorrow. */
 export const brDate = (d: Date) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(d);
-const dateOnly = (iso: string | null | undefined, fallback: Date) => (iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? iso.slice(0, 10) : brDate(fallback));
+const dateOnly = (iso: string | null | undefined, fallback: Date) => {
+  if (!iso || !/^\d{4}-\d{2}-\d{2}/.test(iso)) return brDate(fallback);
+  // A full timestamp (with time and Z/offset) is converted to the Brazilian calendar day; a plain date is kept as is.
+  if (/T\d{2}:\d{2}.*(Z|[+-]\d{2}:?\d{2})$/.test(iso)) {
+    const d = new Date(iso);
+    if (!Number.isNaN(d.getTime())) return brDate(d);
+  }
+  return iso.slice(0, 10);
+};
 const dayOf = (iso: string | null | undefined) => {
   const d = iso && /^\d{4}-\d{2}-\d{2}/.test(iso) ? Number(iso.slice(8, 10)) : NaN;
   return d >= 1 && d <= 31 ? d : null;

@@ -3439,6 +3439,17 @@ a[class*="k-"] {
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
 }
+/* violet glow rising from the bottom edge; sticky so it stays on screen while the list scrolls */
+.k-cn::after {
+  content: "";
+  position: sticky;
+  bottom: 0;
+  display: block;
+  height: 42vh;
+  margin-top: -42vh;
+  pointer-events: none;
+  background: radial-gradient(120% 100% at 50% 100%, rgba(124, 77, 255, 0.42) 0%, rgba(124, 77, 255, 0.16) 38%, transparent 72%);
+}
 
 /* ===== Screen entrance v2: springy, staggered, layered (replaces the plain fade) ===== */
 .k-page {

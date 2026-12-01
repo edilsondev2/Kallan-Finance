@@ -297,12 +297,11 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
           blocks = buildReply(q, { data: resolved?.data ?? null, mode: resolved?.mode ?? "empty", now: new Date(), hidden, name, failed: finance.isError });
         }
         const wait = Math.max(0, 1500 - (Date.now() - started));
-        await new Promise((res) => timers.current.push(window.setTimeout(res, wait)));
+        await new Promise((res) => window.setTimeout(res, wait)); // not tracked: closing the chat must not swallow the answer
         window.clearInterval(tick);
         asking.current = false;
-        if (!alive.current) return;
         setMessages((m) => [...m, { id: nextId.current++, role: "bot", blocks, fresh: true }]);
-        setThink(null);
+        if (alive.current) setThink(null);
       })();
       return true;
     },

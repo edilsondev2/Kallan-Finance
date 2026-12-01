@@ -1,7 +1,6 @@
 import { useState, type ReactNode } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
 import { Loader2, Save, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -18,7 +17,7 @@ type Entity = 'transaction'|'account'|'card'|'investment'|'invoice'|'goal'|'cont
 const TITLES:Record<Entity,string> = {transaction:'Movimentação manual',account:'Conta manual',card:'Cartão manual',investment:'Investimento manual',invoice:'Fatura manual',goal:'Meta pessoal',contribution:'Registrar progresso',category:'Nova categoria'};
 export function FinanceEditor({entity,initial={},children}: {entity:Entity;initial?:Record<string,unknown>;children:ReactNode}) {
   const [open,setOpen] = useState(false); const [busy,setBusy] = useState(false); const [error,setError] = useState('');
-  const save = useServerFn(saveFinance); const qc = useQueryClient(); const router = useRouter(); const {data} = useRealFinanceData();
+  const save = useServerFn(saveFinance); const qc = useQueryClient(); const {data} = useRealFinanceData();
   const initialString = (key:string,fallback='') => String(initial[key] ?? fallback);
   function input(key:string,label:string,type='text',fallback='') { return <Field key={key} label={label} htmlFor={entity+'-'+key}><Input id={entity+'-'+key} name={key} type={type} defaultValue={initialString(key,fallback)} required={!['notes','institution_name','deadline','last_four','note'].includes(key)} {...(type==='number'?{step:'0.01'}:{})}/></Field>; }
   function select(key:string,label:string,options:Record<string,string>,fallback='') {return <Field key={key} label={label} htmlFor={entity+'-'+key}><FieldSelect id={entity+'-'+key} name={key} defaultValue={initialString(key,fallback)}>{Object.entries(options).map(([value,text])=><option key={value} value={value}>{text}</option>)}</FieldSelect></Field>;}
@@ -29,7 +28,7 @@ export function FinanceEditor({entity,initial={},children}: {entity:Entity;initi
     const checked = financeMutationSchema.safeParse(payload);
     if(!checked.success) {setError(checked.error.issues[0]?.message ?? 'Verifique os campos.'); return;}
     setBusy(true);
-    try { await save({data:checked.data}); await qc.invalidateQueries({queryKey:['finance']}); await qc.invalidateQueries({queryKey:['categories']}); await router.invalidate(); setOpen(false); toast.success('Registro salvo.'); }
+    try { await save({data:checked.data}); setOpen(false); toast.success('Registro salvo.'); void qc.invalidateQueries({queryKey:['finance']}); void qc.invalidateQueries({queryKey:['categories']}); }
     catch(err) {setError(err instanceof Error?err.message:'Não foi possível salvar.');} finally {setBusy(false);}
   }
   const today=toISODate(new Date());
