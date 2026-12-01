@@ -46,6 +46,16 @@ export function useUpdateSettings() {
       if (error) throw error;
       return data;
     },
+    // Optimistic: the toggle (e.g. "hide values") takes effect at once and rolls back if the save fails.
+    onMutate: async (patch) => {
+      await qc.cancelQueries({ queryKey: ["settings", userId] });
+      const prev = qc.getQueryData<UserSettings>(["settings", userId]);
+      if (prev) qc.setQueryData(["settings", userId], { ...prev, ...patch });
+      return { prev };
+    },
+    onError: (_e, _p, ctx) => {
+      if (ctx?.prev) qc.setQueryData(["settings", userId], ctx.prev);
+    },
     onSuccess: (data) => {
       qc.setQueryData(["settings", userId], data);
       void qc.invalidateQueries({ queryKey: ["account-panel", userId] });

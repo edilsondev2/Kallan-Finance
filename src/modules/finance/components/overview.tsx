@@ -16,7 +16,7 @@ import { useHideValues, useMyProfile } from "@/modules/settings/queries";
 import { cn } from "@/lib/utils";
 import { firstName, formatBRL, formatDate, formatDateTime, formatPercent, greeting, monthLabel, toNumber } from "@/lib/format";
 import { useFinanceData } from "../queries";
-import type { FinanceData } from "../types";
+import type { FinanceData, Transaction } from "../types";
 import {
   cashVariation,
   categoryBreakdown,
@@ -130,8 +130,40 @@ export function Overview() {
   const [activeCat, setActiveCat] = useState<string | null>(null);
   const [allCats, setAllCats] = useState(false);
 
+  const derived = useMemo(() => {
+    if (!data) return null;
+    const now = new Date();
+    const ref = monthKeyOf(now);
+    // Top 4 by date in one pass (no full sort of the history).
+    const newer = (a: Transaction, b: Transaction) => b.occurred_on.localeCompare(a.occurred_on) || b.created_at.localeCompare(a.created_at);
+    const recent: Transaction[] = [];
+    for (const t of data.transactions) {
+      if (recent.length === 4 && newer(t, recent[3] as Transaction) >= 0) continue;
+      recent.push(t);
+      recent.sort(newer);
+      if (recent.length > 4) recent.pop();
+    }
+    return {
+      now, ref, recent,
+      position: financialPosition(data.accounts, data.investments, data.invoices, data.cards),
+      month: monthSummary(data.transactions, ref),
+      cats: categoryBreakdown(data.transactions, data.categories, ref),
+      insights: generateInsights(data, ref),
+      quality: dataQuality(data),
+      variation: cashVariation(data.snapshots, data.accounts, 30, now),
+      bills: upcomingInvoices(data, now),
+    };
+  }, [data]);
+
   if (isError) return <Page><ErrorState onRetry={refetch} /></Page>;
-  if (isLoading || !data) return <Page><LoadingCards /></Page>;
+  if (isLoading || !data || !derived) return <Page><LoadingCards /></Page>;
+
+  const { now, ref, recent, position, month, cats, insights, quality, variation, bills } = derived;
+  const goals = data.goals.filter((g) => g.status === "active");
+  const catById = new Map(data.categories.map((c) => [c.id, c]));
+
+ate onRetry={refetch} /></Page>;
+  if (isLoading || !data || !derived) return <Page><LoadingCards /></Page>;
 
   const now = new Date();
   const ref = monthKeyOf(now);
