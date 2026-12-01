@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { LegalLink } from "@/components/kallan/legal";
 import { z } from 'zod';
 import { useNavigate } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
@@ -43,6 +44,7 @@ export function PrivacyControls() {
   return (
     <section className="mt-8 max-w-xl border-t border-border pt-6">
       <h2 className="font-semibold">Seus direitos sobre os dados</h2>
+      <p className="mt-2 text-sm text-muted-foreground"><LegalLink doc="termos">Termos de uso</LegalLink> · <LegalLink doc="privacidade">Política de privacidade</LegalLink> · <LegalLink doc="openfinance">Consentimento Open Finance</LegalLink></p>
       <p className="mt-2 text-sm leading-relaxed text-muted-foreground">Você pode baixar uma cópia de tudo que o Kallan guarda sobre você ou apagar sua conta definitivamente.</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <Button variant="outline" disabled={busy !== null} onClick={() => void doExport('report')}>

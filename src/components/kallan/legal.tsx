@@ -1,0 +1,103 @@
+import { useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
+import { X } from "lucide-react";
+
+type Doc = "termos" | "privacidade" | "openfinance" | "ia";
+type Section = { h: string; p: string[] };
+
+const DOCS: Record<Doc, { title: string; intro: string; sections: Section[] }> = {
+  termos: {
+    title: "Termos de uso",
+    intro: "Versão preliminar. Ao usar o Kallan Finance você concorda com as regras abaixo.",
+    sections: [
+      { h: "O que é o Kallan", p: ["Um aplicativo de organização financeira pessoal. Ele reúne e mostra seus dados (contas, cartões, investimentos, movimentações e metas) para você se planejar melhor."] },
+      { h: "O que o Kallan não é", p: ["O Kallan não é banco, corretora, consultoria de investimentos nem assessoria jurídica ou tributária. Nenhum conteúdo do app é recomendação de compra, venda ou contratação de produto financeiro."] },
+      { h: "Sua conta", p: ["Você é responsável por manter sua senha em sigilo e por usar dados verdadeiros. Avise-nos se suspeitar de acesso indevido. Podemos suspender contas com uso abusivo ou fraudulento."] },
+      { h: "Precisão dos números", p: ["Os valores vêm do que você cadastra e do que as instituições informam via Open Finance. Podem haver atrasos, diferenças de arredondamento ou dados incompletos. Confira sempre no app ou site oficial do seu banco antes de decisões importantes."] },
+      { h: "Kallan Intelligence (IA)", p: ["As respostas são geradas por inteligência artificial a partir dos seus números. A IA pode errar e não substitui um profissional."] },
+      { h: "Encerramento", p: ["Você pode apagar sua conta e seus dados a qualquer momento em Configurações. Estes termos podem mudar; avisaremos no app sobre mudanças relevantes."] },
+    ],
+  },
+  privacidade: {
+    title: "Política de privacidade",
+    intro: "Versão preliminar, conforme a LGPD (Lei 13.709/2018).",
+    sections: [
+      { h: "Quais dados usamos", p: ["Dados de cadastro (nome, e-mail), dados financeiros que você informa e dados que você autoriza receber das suas instituições via Open Finance (contas, saldos, cartões, investimentos e transações)."] },
+      { h: "Para que usamos", p: ["Somente para mostrar seu painel, gerar alertas e resumos e responder suas perguntas no Kallan Intelligence. Não vendemos seus dados e não os usamos para publicidade de terceiros."] },
+      { h: "Com quem compartilhamos", p: ["Com provedores que operam o serviço: o provedor Open Finance (para ler seus dados com sua autorização), a hospedagem e banco de dados, e o provedor de IA (que recebe apenas um resumo dos seus números para responder suas perguntas)."] },
+      { h: "Seus direitos", p: ["Você pode acessar, baixar uma cópia, corrigir e apagar seus dados, e revogar consentimentos, em Configurações. A exclusão da conta remove seus dados do Kallan."] },
+      { h: "Segurança", p: ["Conexão criptografada, acesso restrito por usuário no banco de dados e limites contra abuso. O Kallan nunca pede nem guarda a senha do seu banco. O CPF é usado apenas para iniciar a conexão e não fica guardado."] },
+    ],
+  },
+  openfinance: {
+    title: "Consentimento Open Finance",
+    intro: "Como funciona a conexão com a sua instituição.",
+    sections: [
+      { h: "O que você autoriza", p: ["Leitura (somente leitura) de dados de contas pessoa física, cartões, investimentos e transações da instituição escolhida. O Kallan não movimenta dinheiro nem faz pagamentos."] },
+      { h: "Onde você autoriza", p: ["No canal oficial da própria instituição. Sua senha bancária nunca passa pelo Kallan."] },
+      { h: "Prazo e revogação", p: ["O consentimento tem prazo definido pela instituição. Você pode desconectar quando quiser na tela de conexões, e também revogar no app ou site do seu banco."] },
+    ],
+  },
+  ia: {
+    title: "Sobre a Kallan IA",
+    intro: "O que ela faz e quais são os limites.",
+    sections: [
+      { h: "Como responde", p: ["Usa apenas os números do seu app, calculados pelo sistema. Se faltar dado, ela avisa."] },
+      { h: "Limites", p: ["Pode errar ou interpretar mal. Não dá recomendação de investimento nem aconselhamento jurídico/tributário. Em decisões grandes, fale com um profissional."] },
+      { h: "Privacidade", p: ["Cada pergunta envia ao provedor de IA um resumo dos seus números e o histórico recente da conversa. Use “ocultar valores” para que ela fale só em proporções."] },
+    ],
+  },
+};
+
+/** Inline link that opens the document in a sheet. Content is a preliminary draft: have it reviewed by a lawyer before launch. */
+export function LegalLink({ doc, children, className }: { doc: Doc; children: ReactNode; className?: string }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <>
+      <button type="button" className={className ?? "underline underline-offset-2"} onClick={() => setOpen(true)}>
+        {children}
+      </button>
+      {open && <LegalSheet doc={doc} onClose={() => setOpen(false)} />}
+    </>
+  );
+}
+
+function LegalSheet({ doc, onClose }: { doc: Doc; onClose: () => void }) {
+  const d = DOCS[doc];
+  useEffect(() => {
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    document.addEventListener("keydown", onKey);
+    return () => {
+      document.body.style.overflow = prev;
+      document.removeEventListener("keydown", onKey);
+    };
+  }, [onClose]);
+  return createPortal(
+    <div className="fixed inset-0 z-[10001] flex items-end justify-center bg-black/70 sm:items-center" onClick={onClose} role="presentation">
+      <div role="dialog" aria-modal="true" aria-label={d.title} onClick={(e) => e.stopPropagation()} className="flex max-h-[88dvh] w-full max-w-lg flex-col rounded-t-3xl border border-border bg-background text-foreground sm:rounded-3xl">
+        <div className="flex items-start justify-between gap-4 p-5 pb-3">
+          <div>
+            <h2 className="text-lg font-semibold">{d.title}</h2>
+            <p className="mt-1 text-xs text-muted-foreground">{d.intro}</p>
+          </div>
+          <button type="button" onClick={onClose} aria-label="Fechar" className="grid size-9 shrink-0 place-items-center rounded-full border border-border">
+            <X className="size-4" />
+          </button>
+        </div>
+        <div className="space-y-4 overflow-y-auto overscroll-contain px-5 pb-6 text-sm leading-relaxed text-muted-foreground" style={{ touchAction: "pan-y" }}>
+          {d.sections.map((s) => (
+            <section key={s.h}>
+              <h3 className="mb-1 font-semibold text-foreground">{s.h}</h3>
+              {s.p.map((t) => (
+                <p key={t}>{t}</p>
+              ))}
+            </section>
+          ))}
+        </div>
+      </div>
+    </div>,
+    document.body,
+  );
+}
