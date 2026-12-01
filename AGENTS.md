@@ -40,6 +40,7 @@ use the editor.
 - Rows from Open Finance (`source = 'open_finance'`) are written only by server code with the service role; users can only create `manual` rows (enforced by RLS + triggers). Connection status `completed` is set only after provider confirmation. Why: no fake integrations.
 - Open Finance providers implement `OpenFinanceProvider` (`src/modules/open-finance/provider.ts`); screens never call a vendor API directly. Why: the vendor must be swappable.
 - Uploaded images go to the private `media` bucket under `<userId>/<folder>/`; store the path and render via `useSignedImage`. Why: workspace blocks public buckets.
+- Shared media read policies must correlate the exact storage object path and its uploader folder to visible content's author; use qualified column references. Why: unqualified names can authorize unrelated private files.
 
 ## Styling
 - Design system v3 is documented in `DESIGN.md` (from the approved prototype). Light, dark and automatic themes; monochrome with violet only in tiny details. Use semantic tokens from `src/styles.css` (bg-background, bg-surface, bg-surface-2, text-muted-foreground, text-positive, border-border-strong, ring-brand) and the utilities (surface-card, glass, lift, press, animate-rise, tabular, skeleton). The home, shell and Kallan Intelligence chat use the `k-*` classes in `src/kallan.css`. Never hardcode colors; errors use `text-destructive`.

@@ -29,6 +29,13 @@
       "when": 1795720751931,
       "tag": "0003_scope_community_and_media_reads",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1796129360943,
+      "tag": "0004_bind_shared_media_to_visible_owner_content",
+      "breakpoints": true
     }
   ]
 }
