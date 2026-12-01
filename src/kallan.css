@@ -4520,3 +4520,13 @@ a[class*="k-"] {
   stroke-dashoffset: 0;
   animation: none;
 }
+
+/* Connect list: no pixel/purple glow (it scrolled with the content), and rows never shrink into each other. */
+.k-cn > .k-px { display: none; }
+.k-cn-list { flex: none; }
+.k-cn-list > .k-cn-bank {
+  flex: none;
+  height: auto;
+  min-height: 92px;
+  white-space: normal;
+}
