@@ -49,7 +49,7 @@ export function ConnectFlow({ onClose }: { onClose: () => void }) {
   const institutions = useQuery({ queryKey: ["of-institutions", userId], queryFn: () => listFn(), staleTime: 5 * 60_000 });
   const all = institutions.data ?? [];
   const noneListed = institutions.isSuccess && all.length === 0;
-  const diag = useQuery({ queryKey: ["of-diagnostics", userId], queryFn: () => diagFn(), enabled: noneListed, staleTime: 60_000 });
+  const diag = useQuery({ queryKey: ["of-diagnostics", userId], queryFn: () => diagFn(), enabled: noneListed || institutions.isError, staleTime: 60_000 });
   const products = useMemo(() => [...new Set(all.flatMap((i) => i.products))], [all]);
   const shown = useMemo(() => {
     const q = norm(query.trim());
@@ -183,6 +183,17 @@ export function ConnectFlow({ onClose }: { onClose: () => void }) {
               <Button variant="ghost" type="button" className="k-lnk" onClick={() => void institutions.refetch()}>
                 Tentar novamente
               </Button>
+              {diag.data && (
+                <details className="mt-4 text-left text-xs">
+                  <summary className="cursor-pointer text-center">Detalhes técnicos</summary>
+                  <p className="mt-2">Secrets lidos: ID <b>{diag.data.creds.clientId.join(", ") || "nenhum"}</b> · chave <b>{diag.data.creds.secret.join(", ") || "nenhuma"}</b></p>
+                  <ul className="mt-2 space-y-1.5">
+                    {diag.data.probes.map((p) => (
+                      <li key={p.label}><b>{p.label}:</b> {p.ok ? `${p.total} conectores` : `falhou (${p.error})`}</li>
+                    ))}
+                  </ul>
+                </details>
+              )}
             </div>
           ) : shown.length ? (
             shown.map((inst, i) => (
@@ -202,6 +213,7 @@ export function ConnectFlow({ onClose }: { onClose: () => void }) {
               {!all.length && diag.data && (
                 <details className="mt-4 text-left text-xs">
                   <summary className="cursor-pointer text-center">Detalhes técnicos</summary>
+                  <p className="mt-2">Secrets lidos: ID <b>{diag.data.creds.clientId.join(", ") || "nenhum"}</b> · chave <b>{diag.data.creds.secret.join(", ") || "nenhuma"}</b></p>
                   <p className="mt-2">Modo de teste: <b>{diag.data.sandboxMode ? "ligado" : "desligado (secret OPEN_FINANCE_SANDBOX não lido)"}</b></p>
                   <ul className="mt-2 space-y-1.5">
                     {diag.data.probes.map((p) => (

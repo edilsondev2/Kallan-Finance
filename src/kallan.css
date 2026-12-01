@@ -4285,7 +4285,7 @@ a[class*="k-"] {
   cursor: pointer;
 }
 .k-iris.out {
-  animation: k-iris-out 0.38s cubic-bezier(0.4, 0, 0.2, 1) both;
+  animation: k-iris-out 0.22s cubic-bezier(0.4, 0, 0.2, 1) both;
   pointer-events: none;
 }
 @keyframes k-iris-out {
@@ -4299,7 +4299,7 @@ a[class*="k-"] {
   inset: 0;
   overflow: hidden;
   background: #07050f;
-  animation: k-iris-open 0.46s cubic-bezier(0.6, 0, 0.2, 1) both;
+  animation: k-iris-open 0.3s cubic-bezier(0.6, 0, 0.2, 1) both;
 }
 @keyframes k-iris-open {
   from {
@@ -4315,7 +4315,7 @@ a[class*="k-"] {
   background:
     radial-gradient(60% 45% at 50% 88%, rgba(180, 150, 255, 0.95) 0%, rgba(124, 77, 255, 0.55) 30%, transparent 70%),
     radial-gradient(90% 70% at 50% 100%, #3a1a94 0%, #150b33 50%, #07050f 85%);
-  animation: k-iris-rise 0.9s cubic-bezier(0.3, 0.6, 0.2, 1) both;
+  animation: k-iris-rise 0.6s cubic-bezier(0.3, 0.6, 0.2, 1) both;
 }
 @keyframes k-iris-rise {
   from {
@@ -4333,7 +4333,7 @@ a[class*="k-"] {
   width: 40%;
   background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.16), transparent);
   transform: skewX(-18deg);
-  animation: k-iris-sweep 0.7s ease-in-out 0.12s both;
+  animation: k-iris-sweep 0.45s ease-in-out 0.06s both;
 }
 @keyframes k-iris-sweep {
   to {
@@ -4352,7 +4352,7 @@ a[class*="k-"] {
   box-shadow: 0 0 40px 8px rgba(140, 95, 255, 0.55);
   opacity: 0;
   pointer-events: none;
-  animation: k-iris-ring 0.5s cubic-bezier(0.6, 0, 0.2, 1) both;
+  animation: k-iris-ring 0.34s cubic-bezier(0.6, 0, 0.2, 1) both;
 }
 @keyframes k-iris-ring {
   0% {
