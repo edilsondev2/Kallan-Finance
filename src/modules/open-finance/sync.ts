@@ -62,6 +62,7 @@ export function mapCard(a: MalvoAccount, c: Ctx): CardRow {
   };
 }
 
+const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
 const firstOfMonth = (iso: string) => `${iso.slice(0, 7)}-01`;
 
 /** Closed bills from /bills plus the currently open invoice (the card account's balance, per the docs). */
@@ -78,7 +79,9 @@ export function mapInvoices(card: MalvoAccount, bills: MalvoBill[], cardId: stri
     return {
       user_id: c.userId, card_id: cardId, source: 'open_finance', external_id: b.id,
       reference_month: firstOfMonth(due), due_date: due, amount: total,
-      status: settled ? 'paid' : due < today ? 'overdue' : 'closed',
+      // A past-due bill is only "overdue" when it is the most recent one and no later bill proves it settled; older bills without a successor to
+      // confirm payment are treated as paid (guessing "overdue" for the whole history inflated debts and made net worth negative).
+      status: settled ? 'paid' : due >= today ? 'closed' : i === sorted.length - 1 && daysBetween(due, today) <= 45 ? 'overdue' : 'paid',
     };
   });
   const cd = card.creditData ?? {};
