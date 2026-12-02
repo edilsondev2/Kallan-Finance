@@ -254,21 +254,16 @@ export function Overview() {
 
           <div className="k-hx-bal">
             <div className="k-hx-lab">
-              Patrimônio financeiro
+              Saldo em contas
               <button type="button" className="k-hx-eye" onClick={toggleHidden} aria-label={hidden ? "Mostrar valores" : "Ocultar valores"} aria-pressed={hidden}>
                 {hidden ? <EyeOff /> : <Eye />}
               </button>
             </div>
-            <BigValue value={position.netWorth} hidden={hidden} />
+            <BigValue value={position.availableCash} hidden={hidden} />
             <div className="k-hx-pill">
               <PillIcon />
               {pillText}
             </div>
-            {position.netWorth < 0 && !hidden && (
-              <p className="mx-auto mt-3 max-w-xs text-center text-xs leading-relaxed text-white/60">
-                Negativo porque o que você deve ({formatBRL(position.obligations + Math.max(0, -position.availableCash))}) é maior que o que você tem ({formatBRL(position.assets)}). Contas {formatBRL(position.availableCash)} · Investimentos {formatBRL(position.investmentsTotal)} · Faturas {formatBRL(position.obligations)}.
-              </p>
-            )}
           </div>
 
           <div className="k-hx-acts">
@@ -308,8 +303,8 @@ export function Overview() {
           </div>
           {position.obligations > 0 && (
             <p className="px-6 pb-4 text-[13px] text-muted-foreground">
-              O patrimônio já desconta {fmt(position.obligations)} em faturas
-              {position.overdueInvoices > 0 ? `, sendo ${fmt(position.overdueInvoices)} vencidas` : " em aberto"}.
+              Faturas de cartão em aberto: {fmt(position.obligations)}
+              {position.overdueInvoices > 0 ? `, sendo ${fmt(position.overdueInvoices)} vencidas` : ""}. Elas não entram no saldo acima.
             </p>
           )}
         </div>
