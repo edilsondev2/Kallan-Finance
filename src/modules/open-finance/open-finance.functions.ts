@@ -38,6 +38,7 @@ export const createConnectToken = createServerFn({ method: 'POST' })
   .inputValidator((d: unknown) => z.object({ institutionId: z.string().regex(/^\d+$/), origin: z.string().regex(/^https:\/\/[a-z0-9.-]+(:\d+)?$/i).max(200).optional() }).parse(d))
   .handler(async ({ data, context }) => {
     (await import('@/lib/rate-limit.server')).rateLimit(`createConnectToken:${context.userId}`, 8, 60000);
+    await assertConnectionSlot(context.userId);
     const { MalvoProvider, sandboxAllowed } = await import('./malvo.server');
     const provider = new MalvoProvider();
     const institutions = await provider.listInstitutions();
@@ -59,6 +60,7 @@ export const startDirectConnection = createServerFn({ method: 'POST' })
   .inputValidator((d: unknown) => z.object({ institutionId: z.string().regex(/^\d+$/), cpf: z.string().max(20).refine(isValidCpf), origin: z.string().regex(/^https:\/\/[a-z0-9.-]+(:\d+)?$/i).max(200) }).parse(d))
   .handler(async ({ data, context }): Promise<{ itemId: string | null; authUrl: string | null }> => {
     (await import('@/lib/rate-limit.server')).rateLimit(`startDirectConnection:${context.userId}`, 6, 60000);
+    await assertConnectionSlot(context.userId);
     const { MalvoProvider, sandboxAllowed } = await import('./malvo.server');
     const provider = new MalvoProvider();
     const institutions = await provider.listInstitutions();
@@ -76,6 +78,15 @@ export const startDirectConnection = createServerFn({ method: 'POST' })
   });
 
 const uuid = z.string().uuid();
+
+/** Blocks a new (billable) connection when the account already has MAX_CONNECTIONS active ones. */
+async function assertConnectionSlot(userId: string) {
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const { MAX_CONNECTIONS, ACTIVE_CONNECTION_STATUSES } = await import('./limits');
+  const { count, error } = await supabaseAdmin.from('of_connections').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('provider', 'malvo').in('status', [...ACTIVE_CONNECTION_STATUSES]);
+  if (error) throw new Error('Não foi possível verificar suas conexões. Tente novamente.');
+  if ((count ?? 0) >= MAX_CONNECTIONS) throw new Error(`Você já tem ${MAX_CONNECTIONS} instituições conectadas, que é o limite nesta fase de testes. Remova uma para conectar outra.`);
+}
 
 const CONN_COLS = 'id, user_id, provider, provider_item_id, institution_name, status';
 
@@ -104,6 +115,7 @@ async function registerItem(userId: string, itemId: string) {
     // Never take over an item that is already stored for another account.
     const existing = await supabaseAdmin.from('of_connections').select('user_id').eq('provider', sandbox ? 'malvo_sandbox' : 'malvo').eq('provider_item_id', item.id).maybeSingle();
     if (existing.data && existing.data.user_id !== userId) throw new Error('Conexão não pertence a esta conta.');
+    if (!existing.data && !sandbox) await assertConnectionSlot(userId);
     const { data: row, error } = await supabaseAdmin
       .from('of_connections')
       .upsert({ user_id: userId, provider: sandbox ? 'malvo_sandbox' : 'malvo', provider_item_id: item.id, institution_name: item.connector.name, status, status_detail: item.executionStatus ?? null, last_sync_at: item.lastUpdatedAt ?? null }, { onConflict: 'provider,provider_item_id' })
