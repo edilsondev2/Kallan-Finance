@@ -21,8 +21,8 @@ type LaunchApi = {
 const LaunchContext = createContext<LaunchApi | null>(null);
 
 /** Timing matches the brand reveal and the curtain exit in kallan.css. */
-const HOLD_MS = 1000;
-const FADE_MS = 400;
+const HOLD_MS = 900;
+const FADE_MS = 260;
 /** Safety limit: the cover never stays longer than this even if the destination is slow. */
 const MAX_MS = 3500;
 
@@ -46,6 +46,28 @@ export function LaunchSplashProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => clearTimers, [clearTimers]);
+
+  // Reopening the app with a saved session: short brand intro over the app while it loads underneath (once per app launch).
+  useEffect(() => {
+    if (reduced()) return;
+    try {
+      if (window.sessionStorage.getItem("k-launched")) return;
+      window.sessionStorage.setItem("k-launched", "1");
+      const hasSession = Object.keys(window.localStorage).some((k) => /^sb-.+-auth-token$/.test(k));
+      if (!hasSession) return;
+    } catch {
+      return;
+    }
+    const id = (seq.current += 1);
+    setPhase("on");
+    timers.current.push(
+      window.setTimeout(() => {
+        if (seq.current !== id) return;
+        setPhase("out");
+        timers.current.push(window.setTimeout(() => setPhase("off"), FADE_MS));
+      }, HOLD_MS),
+    );
+  }, []);
 
   const launch = useCallback(
     (onFinish: () => void | Promise<unknown>) => {
@@ -88,10 +110,9 @@ export function LaunchSplashProvider({ children }: { children: ReactNode }) {
       {children}
       {phase !== "off" && (
         <div className={cn("k-dark k-launch", phase === "out" && "out")} role="status" aria-label="Abrindo sua conta">
-          <div className="k-launch-identity" aria-hidden="true">
-            <KallanGlyph className="k-launch-symbol" animated />
-            <span className="k-launch-name">Kallan<span>Finance</span></span>
-            <span className="k-launch-track"><i /></span>
+          <div className="k-lb" aria-hidden="true">
+            <KallanGlyph className="k-lb-symbol" animated />
+            <span className="k-lb-word"><span>Kallan <em>Finance</em></span></span>
           </div>
         </div>
       )}
