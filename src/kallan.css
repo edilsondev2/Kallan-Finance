@@ -4407,13 +4407,9 @@ a[class*="k-"] {
 
   .k-home-more { display: block; margin: 20px auto 0; }
 
-/* ===== Boas-vindas: identidade da Kallan no lugar das fotos ===== */
-.k-welcome {
-  background:
-    radial-gradient(90% 55% at 50% 38%, rgba(124, 77, 255, 0.32), transparent 70%),
-    radial-gradient(70% 40% at 90% 0%, rgba(183, 156, 255, 0.16), transparent 70%),
-    linear-gradient(180deg, #0b0a14 0%, #050506 100%);
-}
+/* Welcome keeps the daylight photography free of colored overlays. */
+.k-welcome { background: var(--background); }
+.k-welcome-tap:hover { background: transparent; }
 .k-welcome-art { position: absolute; inset: 0; z-index: -1; display: grid; place-items: center; padding-bottom: 14svh; }
 .k-wa { position: relative; width: min(86vw, 340px); aspect-ratio: 1; display: grid; place-items: center; animation: k-wa-in 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) backwards; }
 @keyframes k-wa-in { from { opacity: 0; transform: translateY(14px) scale(0.96); } }

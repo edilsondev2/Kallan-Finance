@@ -1,15 +1,13 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
-import shopping from "@/assets/welcome-shopping.jpg.asset.json";
-import florist from "@/assets/welcome-florist.jpg.asset.json";
-import cafe from "@/assets/welcome-cafe.jpg.asset.json";
+import { welcomePhotos } from "@/modules/auth/welcome-photos";
 import { cn } from "@/lib/utils";
 
-const PHOTOS = [shopping.url, florist.url, cafe.url];
+const PHOTOS = welcomePhotos.map(photo => photo.src);
 
 /**
  * Backdrop for the sign-up flow (welcome, auth, onboarding, reset password).
  * Always dark (.k-dark). The same lifestyle photos as the welcome cover, blurred and slowly cross-fading (pure CSS),
- * under a violet-tinted shade, film grain and a vignette. Forms sit directly on it, without a card around them.
+ * under a neutral shade, film grain and a vignette. Forms sit directly on it, without a card around them.
  */
 export function AuthStage({ children, className }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
