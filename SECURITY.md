@@ -44,3 +44,9 @@
 - Privacidade (LGPD): resumo das finanças e a pergunta são enviados à OpenAI para gerar a resposta. Isso precisa constar na política de privacidade e nos termos. Com "ocultar valores" ligado, a IA é instruída a não citar valores.
 - Aviso exigido pela OpenAI: a voz é gerada por IA; o app mostra "Voz gerada por IA".
 - Prazo: `gpt-4.1-mini` será desligado em 14/01/2027 (página de depreciações da OpenAI). Trocar o nome em `OPENAI_CHAT_MODEL` antes disso.
+
+## Revisão de 02/12
+- Perfil: o app deixou de pedir cidade, "sobre você" e área de atuação (minimização de dados, LGPD). As colunas continuam no banco com dados antigos; decidir sobre limpeza.
+- Histórico da IA fica em `ai_conversations`/`ai_messages` (RLS por usuário); entra na exportação e na exclusão de conta. O registro de uso/custo fica em `ai_messages.payload` (sem texto das conversas nos logs).
+- `ai_conversations.agent` tem CHECK; o chat usa `financeiro`.
+- Pendentes de decisão: restringir `profiles` (hoje legível por qualquer usuário logado, por causa da Comunidade); CSP de scripts/conexões; limite de tentativas global (hoje em memória por instância); revisão de Auth no painel.

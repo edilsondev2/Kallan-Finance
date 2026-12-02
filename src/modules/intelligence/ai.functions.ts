@@ -67,7 +67,7 @@ export const askKallan = createServerFn({ method: 'POST' })
       }
       if (!conversationId) {
         const firstUser = data.messages.find((m) => m.role === 'user')?.text ?? last.text;
-        const created = await db.from('ai_conversations').insert({ user_id: context.userId, title: firstUser.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Conversa', agent: 'kallan' }).select('id').single();
+        const created = await db.from('ai_conversations').insert({ user_id: context.userId, title: firstUser.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Conversa', agent: 'financeiro' }).select('id').single();
         if (created.error || !created.data) throw new Error(created.error?.message ?? 'no conversation');
         conversationId = created.data.id;
       }
@@ -89,7 +89,7 @@ export const askKallan = createServerFn({ method: 'POST' })
 export const listConversations = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .handler(async ({ context }): Promise<SavedConversation[]> => {
-    const { data, error } = await context.supabase.from('ai_conversations').select('id, title, updated_at').eq('agent', 'kallan').order('updated_at', { ascending: false }).limit(30);
+    const { data, error } = await context.supabase.from('ai_conversations').select('id, title, updated_at').eq('agent', 'financeiro').order('updated_at', { ascending: false }).limit(30);
     if (error) throw new Error('Não foi possível carregar as conversas.');
     return (data ?? []).map((c) => ({ id: c.id, title: c.title, updatedAt: c.updated_at }));
   });
