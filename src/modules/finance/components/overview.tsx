@@ -129,6 +129,7 @@ export function Overview() {
   const { openChat } = useKallanChat();
   const [activeCat, setActiveCat] = useState<string | null>(null);
   const [allCats, setAllCats] = useState(false);
+  const [more, setMore] = useState(false);
 
   const derived = useMemo(() => {
     if (!data) return null;
@@ -254,21 +255,16 @@ export function Overview() {
 
           <div className="k-hx-bal">
             <div className="k-hx-lab">
-              Patrimônio financeiro
+              Saldo em contas
               <button type="button" className="k-hx-eye" onClick={toggleHidden} aria-label={hidden ? "Mostrar valores" : "Ocultar valores"} aria-pressed={hidden}>
                 {hidden ? <EyeOff /> : <Eye />}
               </button>
             </div>
-            <BigValue value={position.netWorth} hidden={hidden} />
+            <BigValue value={position.availableCash} hidden={hidden} />
             <div className="k-hx-pill">
               <PillIcon />
               {pillText}
             </div>
-            {position.netWorth < 0 && !hidden && (
-              <p className="mx-auto mt-3 max-w-xs text-center text-xs leading-relaxed text-white/60">
-                Negativo porque o que você deve ({formatBRL(position.obligations + Math.max(0, -position.availableCash))}) é maior que o que você tem ({formatBRL(position.assets)}). Contas {formatBRL(position.availableCash)} · Investimentos {formatBRL(position.investmentsTotal)} · Faturas {formatBRL(position.obligations)}.
-              </p>
-            )}
           </div>
 
           <div className="k-hx-acts">
@@ -308,8 +304,8 @@ export function Overview() {
           </div>
           {position.obligations > 0 && (
             <p className="px-6 pb-4 text-[13px] text-muted-foreground">
-              O patrimônio já desconta {fmt(position.obligations)} em faturas
-              {position.overdueInvoices > 0 ? `, sendo ${fmt(position.overdueInvoices)} vencidas` : " em aberto"}.
+              Faturas de cartão em aberto: {fmt(position.obligations)}
+              {position.overdueInvoices > 0 ? `, sendo ${fmt(position.overdueInvoices)} vencidas` : ""}. Elas não entram no saldo acima.
             </p>
           )}
         </div>
@@ -322,7 +318,7 @@ export function Overview() {
           </div>
         )}
         <div className={cn("k-ins-strip", insights.length > 1 && "multi")} aria-label="Insights da Kallan">
-          {(insights.length ? insights.slice(0, 4) : [null]).map((ins) => (
+          {(insights.length ? insights.slice(0, 1) : [null]).map((ins) => (
             <button key={ins?.id ?? "intro"} type="button" className="k-insight" onClick={() => openChat(questionForInsight(ins?.id))}>
               <span className="k-orb">
                 <Sparkles />
@@ -369,6 +365,7 @@ export function Overview() {
         </div>
       </section>
 
+      {more && (
       <section style={enter(4)}>
         <div className="k-sec">
           <h2>Seus gastos</h2>
@@ -439,6 +436,7 @@ export function Overview() {
           </div>
         )}
       </section>
+      )}
 
       <div style={enter(5)} className="k-cols">
         <section>
@@ -473,6 +471,7 @@ export function Overview() {
           </div>
         </section>
 
+        {more && (
         <section>
           <div className="k-sec">
             <h2>Movimentações</h2>
@@ -507,8 +506,10 @@ export function Overview() {
             )}
           </div>
         </section>
+        )}
       </div>
 
+      {more && (
       <section style={enter(6)}>
         <div className="k-sec">
           <h2>Suas metas</h2>
@@ -539,6 +540,11 @@ export function Overview() {
           </Link>
         )}
       </section>
+      )}
+
+      <button type="button" className="k-more k-home-more" onClick={() => setMore(!more)}>
+        {more ? "Mostrar menos" : "Ver gastos, movimentações e metas"}
+      </button>
     </div>
   );
 }
