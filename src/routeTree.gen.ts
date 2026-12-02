@@ -26,6 +26,7 @@ import { Route as AuthenticatedAppNegociosRouteImport } from './routes/_authenti
 import { Route as AuthenticatedAppNotificacoesRouteImport } from './routes/_authenticated/_app/notificacoes'
 import { Route as AuthenticatedAppOpenFinanceRouteImport } from './routes/_authenticated/_app/open-finance'
 import { Route as AuthenticatedAppPerfilRouteImport } from './routes/_authenticated/_app/perfil'
+import { Route as ApiPublicHooksSyncOpenFinanceRouteImport } from './routes/api/public/hooks/sync-open-finance'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -118,6 +119,12 @@ const AuthenticatedAppPerfilRoute = AuthenticatedAppPerfilRouteImport.update({
   path: '/perfil',
   getParentRoute: () => AuthenticatedAppRouteRoute,
 } as any)
+const ApiPublicHooksSyncOpenFinanceRoute =
+  ApiPublicHooksSyncOpenFinanceRouteImport.update({
+    id: '/api/public/hooks/sync-open-finance',
+    path: '/api/public/hooks/sync-open-finance',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -135,6 +142,7 @@ export interface FileRoutesByFullPath {
   '/notificacoes': typeof AuthenticatedAppNotificacoesRoute
   '/open-finance': typeof AuthenticatedAppOpenFinanceRoute
   '/perfil': typeof AuthenticatedAppPerfilRoute
+  '/api/public/hooks/sync-open-finance': typeof ApiPublicHooksSyncOpenFinanceRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -152,6 +160,7 @@ export interface FileRoutesByTo {
   '/notificacoes': typeof AuthenticatedAppNotificacoesRoute
   '/open-finance': typeof AuthenticatedAppOpenFinanceRoute
   '/perfil': typeof AuthenticatedAppPerfilRoute
+  '/api/public/hooks/sync-open-finance': typeof ApiPublicHooksSyncOpenFinanceRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -172,6 +181,7 @@ export interface FileRoutesById {
   '/_authenticated/_app/notificacoes': typeof AuthenticatedAppNotificacoesRoute
   '/_authenticated/_app/open-finance': typeof AuthenticatedAppOpenFinanceRoute
   '/_authenticated/_app/perfil': typeof AuthenticatedAppPerfilRoute
+  '/api/public/hooks/sync-open-finance': typeof ApiPublicHooksSyncOpenFinanceRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -191,6 +201,7 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/open-finance'
     | '/perfil'
+    | '/api/public/hooks/sync-open-finance'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -208,6 +219,7 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/open-finance'
     | '/perfil'
+    | '/api/public/hooks/sync-open-finance'
   id:
     | '__root__'
     | '/'
@@ -227,6 +239,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_app/notificacoes'
     | '/_authenticated/_app/open-finance'
     | '/_authenticated/_app/perfil'
+    | '/api/public/hooks/sync-open-finance'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -234,6 +247,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiPublicHooksSyncOpenFinanceRoute: typeof ApiPublicHooksSyncOpenFinanceRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -357,6 +371,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppPerfilRouteImport
       parentRoute: typeof AuthenticatedAppRouteRoute
     }
+    '/api/public/hooks/sync-open-finance': {
+      id: '/api/public/hooks/sync-open-finance'
+      path: '/api/public/hooks/sync-open-finance'
+      fullPath: '/api/public/hooks/sync-open-finance'
+      preLoaderRoute: typeof ApiPublicHooksSyncOpenFinanceRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -411,6 +432,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ApiPublicHooksSyncOpenFinanceRoute: ApiPublicHooksSyncOpenFinanceRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
