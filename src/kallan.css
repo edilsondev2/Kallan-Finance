@@ -4413,3 +4413,17 @@ a[class*="k-"] {
 }
 .k-chat-splash b, .k-chat-splash small, .k-splash-rings { display: none; }
 .k-chat-col { animation: k-up 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) 0.4s backwards; }
+
+/* Abertura rápida: o K aparece, vai para a esquerda e "Kallan Finance" se escreve ao lado (≈0,9 s) */
+.k-lb { display: flex; align-items: center; justify-content: center; }
+.k-lb-symbol { width: 72px; height: 72px; flex: none; }
+.k-lb-symbol .d { stroke-dasharray: 1; stroke-dashoffset: 1; animation: k-launch-draw 300ms cubic-bezier(.2,.7,.2,1) forwards; }
+.k-lb-symbol .d2 { animation-delay: 60ms; }
+.k-lb-symbol .d3 { animation-delay: 120ms; }
+.k-lb-symbol .sp { fill: var(--brand); stroke: var(--brand); transform-origin: 72px 22px; animation: k-launch-spark 240ms ease-out 240ms both; }
+.k-lb-word { display: block; overflow: hidden; white-space: nowrap; max-width: 0; opacity: 0; margin-left: 0; font: 600 30px/1.2 var(--font-display); animation: k-lb-word 380ms cubic-bezier(.2,.8,.2,1) 300ms forwards; }
+.k-lb-word em { font-style: normal; font-weight: 400; color: var(--muted-foreground); }
+@keyframes k-lb-word { to { max-width: 230px; opacity: 1; margin-left: 12px; } }
+.k-launch.out { animation: k-launch-fade 260ms ease both; }
+.k-launch.out .k-lb { transition: none; transform: none; }
+@keyframes k-launch-fade { to { opacity: 0; visibility: hidden; } }
