@@ -4404,3 +4404,13 @@ a[class*="k-"] {
   min-height: 92px;
   white-space: normal;
 }
+
+  /* Home: destaque com mistura teal → violeta, mais limpo */
+  .k-hx {
+    background:
+      radial-gradient(110% 75% at 90% -10%, rgba(45, 212, 191, 0.38) 0%, transparent 58%),
+      radial-gradient(100% 80% at 0% 105%, rgba(124, 77, 255, 0.5) 0%, transparent 62%),
+      linear-gradient(165deg, #0d2a30 0%, #0a0f1d 55%, #1a1040 100%);
+  }
+  .k-hx::before { opacity: 0.55; }
+  .k-home-more { display: block; margin: 20px auto 0; }

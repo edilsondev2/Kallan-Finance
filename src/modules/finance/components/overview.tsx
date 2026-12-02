@@ -129,6 +129,7 @@ export function Overview() {
   const { openChat } = useKallanChat();
   const [activeCat, setActiveCat] = useState<string | null>(null);
   const [allCats, setAllCats] = useState(false);
+  const [more, setMore] = useState(false);
 
   const derived = useMemo(() => {
     if (!data) return null;
@@ -317,7 +318,7 @@ export function Overview() {
           </div>
         )}
         <div className={cn("k-ins-strip", insights.length > 1 && "multi")} aria-label="Insights da Kallan">
-          {(insights.length ? insights.slice(0, 4) : [null]).map((ins) => (
+          {(insights.length ? insights.slice(0, 1) : [null]).map((ins) => (
             <button key={ins?.id ?? "intro"} type="button" className="k-insight" onClick={() => openChat(questionForInsight(ins?.id))}>
               <span className="k-orb">
                 <Sparkles />
@@ -364,6 +365,7 @@ export function Overview() {
         </div>
       </section>
 
+      {more && (
       <section style={enter(4)}>
         <div className="k-sec">
           <h2>Seus gastos</h2>
@@ -434,6 +436,7 @@ export function Overview() {
           </div>
         )}
       </section>
+      )}
 
       <div style={enter(5)} className="k-cols">
         <section>
@@ -468,6 +471,7 @@ export function Overview() {
           </div>
         </section>
 
+        {more && (
         <section>
           <div className="k-sec">
             <h2>Movimentações</h2>
@@ -502,8 +506,10 @@ export function Overview() {
             )}
           </div>
         </section>
+        )}
       </div>
 
+      {more && (
       <section style={enter(6)}>
         <div className="k-sec">
           <h2>Suas metas</h2>
@@ -534,6 +540,11 @@ export function Overview() {
           </Link>
         )}
       </section>
+      )}
+
+      <button type="button" className="k-more k-home-more" onClick={() => setMore(!more)}>
+        {more ? "Mostrar menos" : "Ver gastos, movimentações e metas"}
+      </button>
     </div>
   );
 }
