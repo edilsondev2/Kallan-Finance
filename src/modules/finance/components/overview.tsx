@@ -212,7 +212,7 @@ export function Overview() {
   const visibleCats = allCats ? cats : cats.slice(0, 4);
 
   const pillText = ratio !== null
-    ? `Saldo em contas ${ratio >= 0 ? "+" : "−"}${formatPercent(Math.abs(ratio))} em 30 dias`
+    ? `Patrimônio ${ratio >= 0 ? "+" : "−"}${formatPercent(Math.abs(ratio))} em 30 dias`
     : mode === "demo"
       ? "Posição ilustrativa"
       : quality.lastUpdate
@@ -253,16 +253,21 @@ export function Overview() {
 
           <div className="k-hx-bal">
             <div className="k-hx-lab">
-              Saldo em contas
+              Patrimônio financeiro
               <button type="button" className="k-hx-eye" onClick={toggleHidden} aria-label={hidden ? "Mostrar valores" : "Ocultar valores"} aria-pressed={hidden}>
                 {hidden ? <EyeOff /> : <Eye />}
               </button>
             </div>
-            <BigValue value={position.availableCash} hidden={hidden} />
+            <BigValue value={position.netWorth} hidden={hidden} />
             <div className="k-hx-pill">
               <PillIcon />
               {pillText}
             </div>
+            {position.netWorth < 0 && !hidden && (
+              <p className="mx-auto mt-3 max-w-xs text-center text-xs leading-relaxed text-white/60">
+                Negativo porque o que você deve ({formatBRL(position.obligations + Math.max(0, -position.availableCash))}) é maior que o que você tem ({formatBRL(position.assets)}). Contas {formatBRL(position.availableCash)} · Investimentos {formatBRL(position.investmentsTotal)} · Faturas {formatBRL(position.obligations)}.
+              </p>
+            )}
           </div>
 
           <div className="k-hx-acts">
@@ -288,26 +293,26 @@ export function Overview() {
         </div>
       </div>
 
-      {(position.investmentsTotal > 0 || position.obligations > 0) && (
-        <div style={enter(1)} className="k-assets">
-          <div className="k-card">
-            {position.investmentsTotal > 0 && (
-              <div className="k-sum" style={{ ["--cols" as string]: 1 }}>
-                <div>
-                  <small>Investido</small>
-                  <b><Money count value={position.investmentsTotal} /></b>
-                </div>
-              </div>
-            )}
-            {position.obligations > 0 && (
-              <p className="px-6 py-4 text-[13px] text-muted-foreground">
-                Faturas de cartão em aberto: {fmt(position.obligations)}
-                {position.overdueInvoices > 0 ? `, sendo ${fmt(position.overdueInvoices)} vencidas` : ""}. Elas não entram no saldo acima.
-              </p>
-            )}
+      <div style={enter(1)} className="k-assets">
+        <div className="k-card">
+          <div className="k-sum">
+            <div>
+              <small>Em contas</small>
+              <b><Money count value={position.availableCash} /></b>
+            </div>
+            <div>
+              <small>Investido</small>
+              <b><Money count value={position.investmentsTotal} /></b>
+            </div>
           </div>
+          {position.obligations > 0 && (
+            <p className="px-6 pb-4 text-[13px] text-muted-foreground">
+              O patrimônio já desconta {fmt(position.obligations)} em faturas
+              {position.overdueInvoices > 0 ? `, sendo ${fmt(position.overdueInvoices)} vencidas` : " em aberto"}.
+            </p>
+          )}
         </div>
-      )}
+      </div>
 
       <div style={enter(2)}>
         {mode === "demo" && (
