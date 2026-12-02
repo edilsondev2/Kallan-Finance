@@ -2,10 +2,21 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
 import { monthKeyOf, prevMonth, monthSummary, categoryBreakdown, financialPosition, recurringExpenses } from '@/modules/finance/calculations';
 import type { FinanceData } from '@/modules/finance/types';
+import { readUsage, type Usage } from './ai-cost';
 
 /** Server-only helpers for Kallan Intelligence. The model only interprets numbers computed by our deterministic code. */
 const OPENAI = 'https://api.openai.com/v1';
-export const chatModel = () => process.env['OPENAI_CHAT_MODEL']?.trim() || 'gpt-4.1-mini';
+export const chatModel = () => process.env['OPENAI_CHAT_MODEL']?.trim() || 'gpt-6.2-sol';
+/** Room for the answer plus the model's own reasoning (reasoning tokens count against max_completion_tokens). */
+export const maxCompletionTokens = () => {
+  const v = Number(process.env['OPENAI_MAX_COMPLETION_TOKENS']);
+  return Number.isFinite(v) && v >= 200 && v <= 8000 ? Math.floor(v) : 1500;
+};
+/** Optional (OPENAI_REASONING_EFFORT): sent only when set, so a model that does not take the parameter is never sent it. */
+const reasoningEffort = () => {
+  const v = process.env['OPENAI_REASONING_EFFORT']?.trim().toLowerCase();
+  return v && ['none', 'minimal', 'low', 'medium', 'high'].includes(v) ? v : null;
+};
 
 export function openaiKey(): string {
   const k = process.env['OPENAI_API_KEY']?.trim();
@@ -69,16 +80,28 @@ export function systemPrompt(opts: { name: string; hidden: boolean }): string {
   ].filter(Boolean).join('\n');
 }
 
-export async function chatCompletion(messages: { role: 'system' | 'user' | 'assistant'; content: string }[], maxTokens: number): Promise<string> {
+export type ChatResult = {
+  text: string;
+  requestedModel: string;
+  model: string;
+  requestId: string | null;
+  finishReason: string | null;
+  usage: Usage;
+};
+
+export async function chatCompletion(messages: { role: 'system' | 'user' | 'assistant'; content: string }[], maxTokens: number): Promise<ChatResult> {
+  const requestedModel = chatModel();
+  const effort = reasoningEffort();
   const res = await fetch(`${OPENAI}/chat/completions`, {
     method: 'POST',
     headers: { 'content-type': 'application/json', authorization: `Bearer ${openaiKey()}` },
-    body: JSON.stringify({ model: chatModel(), messages, max_completion_tokens: maxTokens }),
-    signal: AbortSignal.timeout(25000),
+    body: JSON.stringify({ model: requestedModel, messages, max_completion_tokens: maxTokens, ...(effort ? { reasoning_effort: effort } : {}) }),
+    signal: AbortSignal.timeout(45000),
   });
-  if (!res.ok) { const detail = (await res.text().catch(() => '')).slice(0, 300); console.error('openai chat failed', res.status, detail); throw new Error(`A Kallan não conseguiu responder (OpenAI ${res.status}${res.status === 401 ? ': chave recusada' : res.status === 404 || res.status === 400 ? ': modelo não aceito' : res.status === 429 ? ': limite ou saldo' : ''}).`); }
-  const json = (await res.json()) as { choices?: { message?: { content?: string | null } }[] };
+  const requestId = res.headers.get('x-request-id');
+  if (!res.ok) { const detail = (await res.text().catch(() => '')).slice(0, 300); console.error('openai chat failed', res.status, requestedModel, requestId, detail); throw new Error(`A Kallan não conseguiu responder (OpenAI ${res.status}${res.status === 401 ? ': chave recusada' : res.status === 403 ? ': chave sem acesso ao modelo' : res.status === 404 || res.status === 400 ? ': modelo não aceito' : res.status === 429 ? ': limite ou saldo' : ''}).`); }
+  const json = (await res.json()) as { id?: string; model?: string; usage?: unknown; choices?: { finish_reason?: string | null; message?: { content?: string | null } }[] };
   const text = json.choices?.[0]?.message?.content?.trim();
-  if (!text) throw new Error('A Kallan não conseguiu responder agora. Tente de novo.');
-  return text;
+  if (!text) { console.error('openai chat empty', requestedModel, requestId, json.choices?.[0]?.finish_reason); throw new Error('A Kallan não conseguiu responder agora. Tente de novo.'); }
+  return { text, requestedModel, model: json.model ?? requestedModel, requestId: requestId ?? json.id ?? null, finishReason: json.choices?.[0]?.finish_reason ?? null, usage: readUsage(json.usage) };
 }

@@ -1,7 +1,7 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { LegalLink } from "@/components/kallan/legal";
 import { Link } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowUp, Briefcase, Check, ChevronRight, Clock, Landmark, Mic, Plus, Receipt, Settings, Sparkles, Square, Users, X } from "lucide-react";
 import { useSpeechInput, type SpeechError } from "@/lib/use-speech-input";
 import { toast } from "sonner";
@@ -12,7 +12,7 @@ import { buildReply, SUGGESTIONS, type Block, type MiniRow } from "@/modules/int
 import { firstName } from "@/lib/format";
 import { CategoryIcon } from "./category-icon";
 import { KallanOrb, type OrbState } from "./orb";
-import { askKallan } from "@/modules/intelligence/ai.functions";
+import { askKallan, listConversations, loadConversation, type SavedConversation } from "@/modules/intelligence/ai.functions";
 import { useTypewriter } from "@/lib/use-typewriter";
 import { cn } from "@/lib/utils";
 
@@ -45,7 +45,6 @@ function thinkingSteps(q: string): string[] {
 
 /** Bot messages whose typing animation already finished, so reopening a conversation does not replay it. */
 const revealed = new Set<number>();
-type Convo = { title: string; messages: Msg[] };
 
 type ChatContextValue = {
   isOpen: boolean;
@@ -66,7 +65,7 @@ export function KallanChatProvider({ children }: { children: ReactNode }) {
   const [isOpen, setOpen] = useState(false);
   const [pending, setPending] = useState<string | null>(null);
   const [messages, setMessages] = useState<Msg[]>([]);
-  const [convos, setConvos] = useState<Convo[]>([]);
+  const [convId, setConvId] = useState<string | null>(null);
   const nextId = useRef(Date.now());
   const lastPress = useRef<{ x: number; y: number } | null>(null);
   const [origin, setOrigin] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
@@ -95,8 +94,8 @@ export function KallanChatProvider({ children }: { children: ReactNode }) {
         <ChatOverlay
           messages={messages}
           setMessages={setMessages}
-          convos={convos}
-          setConvos={setConvos}
+          convId={convId}
+          setConvId={setConvId}
           nextId={nextId}
           origin={origin}
           pending={pending}
@@ -232,8 +231,8 @@ function BotBody({ m, onAsk, onNavigate, onSpeak, onGrow }: { m: Msg; onAsk: (q:
 type OverlayProps = {
   messages: Msg[];
   setMessages: React.Dispatch<React.SetStateAction<Msg[]>>;
-  convos: Convo[];
-  setConvos: React.Dispatch<React.SetStateAction<Convo[]>>;
+  convId: string | null;
+  setConvId: (id: string | null) => void;
   nextId: React.MutableRefObject<number>;
   origin: { x: number; y: number };
   pending: string | null;
@@ -241,13 +240,18 @@ type OverlayProps = {
   onClose: () => void;
 };
 
-function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin, pending, clearPending, onClose }: OverlayProps) {
+function ChatOverlay({ messages, setMessages, convId, setConvId, nextId, origin, pending, clearPending, onClose }: OverlayProps) {
   const userId = useUserId();
   const finance = useQuery(financeQueryOptions(userId));
   const settings = useSettings();
   const { data: profile } = useMyProfile();
   const [hidden] = useHideValues();
   const name = firstName(profile?.display_name);
+  const qc = useQueryClient();
+  // Saved conversations (ai_conversations): they stay after the app is closed.
+  const saved = useQuery({ queryKey: ["ai-conversations", userId], queryFn: () => listConversations(), staleTime: 30_000, enabled: !!userId, retry: 1 });
+  const convIdRef = useRef(convId);
+  convIdRef.current = convId;
 
   const [text, setText] = useState("");
   const [think, setThink] = useState<{ steps: string[]; done: number } | null>(null);
@@ -288,7 +292,9 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
       void (async () => {
         let blocks: Block[];
         try {
-          const r = await askKallan({ data: { messages: history, name, hidden } });
+          const r = await askKallan({ data: { messages: history, name, hidden, ...(convIdRef.current ? { conversationId: convIdRef.current } : {}) } });
+          if (r.conversationId && r.conversationId !== convIdRef.current) setConvId(r.conversationId);
+          void qc.invalidateQueries({ queryKey: ["ai-conversations", userId] });
           blocks = textToBlocks(r.text);
           if (!blocks.length) throw new Error("empty");
         } catch (e) {
@@ -305,7 +311,7 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
       })();
       return true;
     },
-    [resolved, hidden, name, finance.isError, setMessages, nextId],
+    [resolved, hidden, name, finance.isError, setMessages, nextId, setConvId, qc, userId],
   );
 
   // Send the question that opened the chat once the numbers are ready.
@@ -371,20 +377,28 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
   }
 
   function startNew() {
-    if (messages.length) setConvos((c) => [{ title: titleOf(messages), messages }, ...c]);
     setMessages([]);
+    setConvId(null);
     setSheet(null);
   }
 
-  function openConvo(index: number) {
-    const target = convos[index];
-    if (!target) return;
-    setConvos((c) => {
-      const rest = c.filter((_, i) => i !== index);
-      return messages.length ? [{ title: titleOf(messages), messages }, ...rest] : rest;
-    });
-    setMessages(target.messages);
-    setSheet(null);
+  async function openConvo(c: SavedConversation) {
+    if (asking.current) return;
+    if (c.id === convId && messages.length) { setSheet(null); return; }
+    try {
+      const rows = await loadConversation({ data: { id: c.id } });
+      const msgs: Msg[] = rows.map((m) => {
+        const id = nextId.current++;
+        if (m.role === "user") return { id, role: "user", text: m.content };
+        revealed.add(id); // already read: do not replay the typing
+        return { id, role: "bot", blocks: textToBlocks(m.content) };
+      });
+      setMessages(msgs);
+      setConvId(c.id);
+      setSheet(null);
+    } catch {
+      toast("Não foi possível abrir essa conversa agora.");
+    }
   }
 
   return (
@@ -554,19 +568,19 @@ function ChatOverlay({ messages, setMessages, convos, setConvos, nextId, origin,
                   <ChevronRight />
                 </button>
               </div>
-            ) : convos.length || messages.length ? (
+            ) : saved.data?.length || messages.length ? (
               <div className="k-menu-list">
-                {messages.length > 0 && (
+                {messages.length > 0 && !convId && (
                   <button type="button" className="k-row" onClick={() => setSheet(null)}>
                     <span className="k-tile"><Sparkles /></span>
                     <span className="grow"><b>{titleOf(messages)}</b><small>Conversa atual</small></span>
                     <ChevronRight />
                   </button>
                 )}
-                {convos.map((c, i) => (
-                  <button key={`${c.title}-${i}`} type="button" className="k-row" onClick={() => openConvo(i)}>
+                {(saved.data ?? []).map((c) => (
+                  <button key={c.id} type="button" className="k-row" onClick={() => void openConvo(c)}>
                     <span className="k-tile"><Sparkles /></span>
-                    <span className="grow"><b>{c.title}</b><small>Hoje</small></span>
+                    <span className="grow"><b>{c.title}</b><small>{c.id === convId ? "Conversa atual" : new Date(c.updatedAt).toLocaleDateString("pt-BR", { day: "2-digit", month: "short", timeZone: "America/Sao_Paulo" })}</small></span>
                     <ChevronRight />
                   </button>
                 ))}

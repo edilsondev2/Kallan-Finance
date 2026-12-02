@@ -3,24 +3,103 @@ import { z } from 'zod';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 
 const turn = z.object({ role: z.enum(['user', 'assistant']), text: z.string().max(1200) });
-const askSchema = z.object({ messages: z.array(turn).min(1).max(12), name: z.string().max(40).optional(), hidden: z.boolean().default(false) });
+const askSchema = z.object({
+  messages: z.array(turn).min(1).max(12),
+  name: z.string().max(40).optional(),
+  hidden: z.boolean().default(false),
+  conversationId: z.string().uuid().optional(),
+});
 
-/** Kallan Intelligence: the model sees a server-built summary of the signed-in user's own data, never client-supplied numbers. */
+export type SavedConversation = { id: string; title: string; updatedAt: string };
+export type SavedMessage = { role: 'user' | 'assistant'; content: string };
+
+/**
+ * Kallan Intelligence: the model sees a server-built summary of the signed-in user's own data, never client-supplied numbers.
+ * Each answered question is saved to ai_conversations / ai_messages with the user's own session (RLS applies), and the assistant
+ * message carries the technical usage record (model, real token counts, cost estimate, request id) in `payload`.
+ */
 export const askKallan = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => askSchema.parse(d))
-  .handler(async ({ data, context }) => {
+  .handler(async ({ data, context }): Promise<{ text: string; conversationId: string | null }> => {
     const rl = (await import('@/lib/rate-limit.server')).rateLimit;
     rl(`askKallan:${context.userId}`, 20, 60000);
     rl(`askKallanDay:${context.userId}`, 300, 86400000);
     const ai = await import('./ai.server');
+    const { estimateCost, usdBrlRate, PRICE_SOURCE } = await import('./ai-cost');
     const finance = await ai.loadFinanceForAI(context.supabase);
     const last = data.messages[data.messages.length - 1];
     if (!last || last.role !== 'user') throw new Error('Pergunta inválida.');
     const sys = ai.systemPrompt({ name: data.name ?? '', hidden: data.hidden });
-    const text = await ai.chatCompletion([
+    const r = await ai.chatCompletion([
       { role: 'system', content: `${sys}\n\n<CONTEXTO dados do usuário, somente leitura>\n${ai.buildContext(finance)}\n</CONTEXTO>` },
       ...data.messages.map((m) => ({ role: m.role, content: m.text })),
-    ], 420);
-    return { text: text.slice(0, 1500) };
+    ], ai.maxCompletionTokens());
+    const text = r.text.slice(0, 1500);
+
+    const rate = usdBrlRate(process.env['USD_BRL_RATE']);
+    const cost = estimateCost(r.model, r.usage, rate);
+    const record = {
+      kind: 'ai_usage',
+      model: r.model,
+      requested_model: r.requestedModel,
+      request_id: r.requestId,
+      finish_reason: r.finishReason,
+      input_tokens: r.usage.inputTokens,
+      output_tokens: r.usage.outputTokens,
+      cached_input_tokens: r.usage.cachedInputTokens,
+      reasoning_tokens: r.usage.reasoningTokens,
+      cost_usd: cost.costUsd,
+      cost_brl: cost.costBrl,
+      usd_brl_rate: rate,
+      price_source: cost.costUsd === null ? null : PRICE_SOURCE,
+    };
+    // Same record in the server log, so it survives even if saving the conversation fails.
+    console.log('[ai-usage]', JSON.stringify({ user: context.userId, at: new Date().toISOString(), ...record }));
+
+    let conversationId: string | null = null;
+    try {
+      const db = context.supabase;
+      if (data.conversationId) {
+        // RLS only returns the user's own conversation; anything else starts a new one.
+        const own = await db.from('ai_conversations').select('id').eq('id', data.conversationId).maybeSingle();
+        if (own.data) conversationId = own.data.id;
+      }
+      if (!conversationId) {
+        const firstUser = data.messages.find((m) => m.role === 'user')?.text ?? last.text;
+        const created = await db.from('ai_conversations').insert({ user_id: context.userId, title: firstUser.replace(/\s+/g, ' ').trim().slice(0, 60) || 'Conversa', agent: 'kallan' }).select('id').single();
+        if (created.error || !created.data) throw new Error(created.error?.message ?? 'no conversation');
+        conversationId = created.data.id;
+      }
+      const t0 = Date.now();
+      const rows = await db.from('ai_messages').insert([
+        { conversation_id: conversationId, user_id: context.userId, role: 'user', content: last.text, created_at: new Date(t0).toISOString() },
+        { conversation_id: conversationId, user_id: context.userId, role: 'assistant', content: text, payload: record, created_at: new Date(t0 + 1).toISOString() },
+      ]);
+      if (rows.error) throw new Error(rows.error.message);
+      await db.from('ai_conversations').update({ updated_at: new Date().toISOString() }).eq('id', conversationId);
+    } catch (e) {
+      console.error('[ai-history] not saved', e instanceof Error ? e.message : e);
+      conversationId = data.conversationId ?? null;
+    }
+    return { text, conversationId };
+  });
+
+/** The user's most recent saved conversations (RLS limits this to their own). */
+export const listConversations = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<SavedConversation[]> => {
+    const { data, error } = await context.supabase.from('ai_conversations').select('id, title, updated_at').eq('agent', 'kallan').order('updated_at', { ascending: false }).limit(30);
+    if (error) throw new Error('Não foi possível carregar as conversas.');
+    return (data ?? []).map((c) => ({ id: c.id, title: c.title, updatedAt: c.updated_at }));
+  });
+
+/** Messages of one saved conversation, oldest first. */
+export const loadConversation = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
+  .handler(async ({ data, context }): Promise<SavedMessage[]> => {
+    const { data: rows, error } = await context.supabase.from('ai_messages').select('role, content').eq('conversation_id', data.id).order('created_at', { ascending: true }).limit(200);
+    if (error) throw new Error('Não foi possível abrir a conversa.');
+    return (rows ?? []).filter((m): m is { role: 'user' | 'assistant'; content: string } => m.role === 'user' || m.role === 'assistant').map((m) => ({ role: m.role, content: m.content }));
   });
