@@ -47,28 +47,6 @@ export function LaunchSplashProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => clearTimers, [clearTimers]);
 
-  // Reopening the app with a saved session: short brand intro over the app while it loads underneath (once per app launch).
-  useEffect(() => {
-    if (reduced()) return;
-    try {
-      if (window.sessionStorage.getItem("k-launched")) return;
-      window.sessionStorage.setItem("k-launched", "1");
-      const hasSession = Object.keys(window.localStorage).some((k) => /^sb-.+-auth-token$/.test(k));
-      if (!hasSession) return;
-    } catch {
-      return;
-    }
-    const id = (seq.current += 1);
-    setPhase("on");
-    timers.current.push(
-      window.setTimeout(() => {
-        if (seq.current !== id) return;
-        setPhase("out");
-        timers.current.push(window.setTimeout(() => setPhase("off"), FADE_MS));
-      }, HOLD_MS),
-    );
-  }, []);
-
   const launch = useCallback(
     (onFinish: () => void | Promise<unknown>) => {
       if (reduced()) {
