@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { cn } from "@/lib/utils";
+import { KallanGlyph } from "@/components/kallan/logo";
 
 type Phase = "off" | "on" | "out";
 
@@ -19,9 +20,9 @@ type LaunchApi = {
 
 const LaunchContext = createContext<LaunchApi | null>(null);
 
-/** Time the drawn K stays on screen, and the fade that reveals the next page (matches .k-intro.out). */
-const HOLD_MS = 460;
-const FADE_MS = 220;
+/** Timing matches the brand reveal and the curtain exit in kallan.css. */
+const HOLD_MS = 1000;
+const FADE_MS = 400;
 /** Safety limit: the cover never stays longer than this even if the destination is slow. */
 const MAX_MS = 3500;
 
@@ -30,9 +31,8 @@ const reduced = () =>
   window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
 /**
- * The Kallan opening screen: black background, the violet light below and the K drawing itself
- * in the middle. It plays when the client presses "Acessar conta" and then hands over to the
- * destination while fading out, so the new page is already there underneath.
+ * A quiet graphite brand reveal hands over to the destination with a lifting curtain.
+ * Navigation runs underneath the cover so the previous screen never flashes back.
  */
 export function LaunchSplashProvider({ children }: { children: ReactNode }) {
   const [phase, setPhase] = useState<Phase>("off");
@@ -87,12 +87,12 @@ export function LaunchSplashProvider({ children }: { children: ReactNode }) {
     <LaunchContext.Provider value={{ launch, running: phase !== "off" }}>
       {children}
       {phase !== "off" && (
-        <div className={cn("k-iris", phase === "out" && "out")} aria-hidden="true">
-          <div className="k-iris-open">
-            <div className="k-iris-light" />
-            <div className="k-iris-sweep" />
+        <div className={cn("k-dark k-launch", phase === "out" && "out")} role="status" aria-label="Abrindo sua conta">
+          <div className="k-launch-identity" aria-hidden="true">
+            <KallanGlyph className="k-launch-symbol" animated />
+            <span className="k-launch-name">Kallan<span>Finance</span></span>
+            <span className="k-launch-track"><i /></span>
           </div>
-          <div className="k-iris-ring" />
         </div>
       )}
     </LaunchContext.Provider>

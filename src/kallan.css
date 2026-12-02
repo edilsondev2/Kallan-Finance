@@ -4143,101 +4143,37 @@ a[class*="k-"] {
   }
 }
 
-/* ===== Launch v3: an iris of light opens from the button, fills the screen, then lifts away (short) ===== */
-.k-iris {
+/* Launch: a drawn signature on graphite, followed by a gentle curtain reveal. */
+.k-launch {
   position: fixed;
   inset: 0;
   z-index: 9999;
-  cursor: pointer;
-}
-.k-iris.out {
-  animation: k-iris-out 0.22s cubic-bezier(0.4, 0, 0.2, 1) both;
-  pointer-events: none;
-}
-@keyframes k-iris-out {
-  to {
-    opacity: 0;
-    transform: scale(1.07);
-  }
-}
-.k-iris-open {
-  position: absolute;
-  inset: 0;
+  display: grid;
+  place-items: center;
   overflow: hidden;
-  background: #07050f;
-  animation: k-iris-open 0.3s cubic-bezier(0.6, 0, 0.2, 1) both;
+  background: var(--background);
+  color: var(--foreground);
+  animation: k-launch-enter 160ms ease-out both;
 }
-@keyframes k-iris-open {
-  from {
-    clip-path: circle(0% at 50% 88%);
-  }
-  to {
-    clip-path: circle(150% at 50% 88%);
-  }
-}
-.k-iris-light {
-  position: absolute;
-  inset: -20%;
-  background:
-    radial-gradient(60% 45% at 50% 88%, rgba(180, 150, 255, 0.95) 0%, rgba(124, 77, 255, 0.55) 30%, transparent 70%),
-    radial-gradient(90% 70% at 50% 100%, #3a1a94 0%, #150b33 50%, #07050f 85%);
-  animation: k-iris-rise 0.6s cubic-bezier(0.3, 0.6, 0.2, 1) both;
-}
-@keyframes k-iris-rise {
-  from {
-    transform: translateY(18%) scale(0.9);
-  }
-  to {
-    transform: translateY(-6%) scale(1.1);
-  }
-}
-.k-iris-sweep {
-  position: absolute;
-  top: 0;
-  bottom: 0;
-  left: -50%;
-  width: 40%;
-  background: linear-gradient(100deg, transparent, rgba(255, 255, 255, 0.16), transparent);
-  transform: skewX(-18deg);
-  animation: k-iris-sweep 0.45s ease-in-out 0.06s both;
-}
-@keyframes k-iris-sweep {
-  to {
-    left: 130%;
-  }
-}
-.k-iris-ring {
-  position: absolute;
-  left: 50%;
-  top: 88%;
-  width: 36px;
-  height: 36px;
-  margin: -18px 0 0 -18px;
-  border-radius: 50%;
-  border: 2px solid rgba(235, 225, 255, 0.9);
-  box-shadow: 0 0 40px 8px rgba(140, 95, 255, 0.55);
-  opacity: 0;
-  pointer-events: none;
-  animation: k-iris-ring 0.34s cubic-bezier(0.6, 0, 0.2, 1) both;
-}
-@keyframes k-iris-ring {
-  0% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  85% {
-    opacity: 0.8;
-  }
-  100% {
-    opacity: 0;
-    transform: scale(80);
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  .k-iris {
-    display: none;
-  }
-}
+.k-launch-identity { display: grid; justify-items: center; width: 200px; gap: 20px; }
+.k-launch-symbol { width: 104px; height: 104px; }
+.k-launch-symbol .d { stroke-dasharray: 1; stroke-dashoffset: 1; animation: k-launch-draw 450ms cubic-bezier(.2,.7,.2,1) forwards; }
+.k-launch-symbol .d2 { animation-delay: 100ms; }
+.k-launch-symbol .d3 { animation-delay: 200ms; }
+.k-launch-symbol .sp { fill: var(--brand); stroke: var(--brand); transform-origin: 72px 22px; animation: k-launch-spark 350ms ease-out 380ms both; }
+.k-launch-name { display: grid; gap: 4px; text-align: center; font: 600 28px/1.2 var(--font-display); letter-spacing: 0; animation: k-launch-label 400ms ease-out 220ms both; }
+.k-launch-name > span { font: 400 13px/1.5 var(--font-sans); color: var(--muted-foreground); }
+.k-launch-track { margin-top: 16px; width: 84px; height: 2px; overflow: hidden; background: var(--border); }
+.k-launch-track > i { display: block; width: 100%; height: 100%; background: var(--foreground); transform-origin: left; animation: k-launch-progress 900ms cubic-bezier(.2,.6,.2,1) both; }
+.k-launch.out { animation: k-launch-exit 400ms cubic-bezier(.65,0,.25,1) both; pointer-events: none; }
+.k-launch.out .k-launch-identity { transition: opacity 200ms ease, transform 400ms ease; opacity: 0; transform: translateY(-16px); }
+@keyframes k-launch-enter { from { opacity: 0; } to { opacity: 1; } }
+@keyframes k-launch-draw { to { stroke-dashoffset: 0; } }
+@keyframes k-launch-spark { from { opacity: 0; transform: scale(.6); } to { opacity: 1; transform: scale(1); } }
+@keyframes k-launch-label { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes k-launch-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@keyframes k-launch-exit { from { clip-path: inset(0); } to { clip-path: inset(0 0 100% 0); } }
+@media (prefers-reduced-motion: reduce) { .k-launch { display: none; } }
 
 /* ===== connect progress v5: graphite + white, violet only as a thin accent (ring, small glow) ===== */
 .k-cp {
