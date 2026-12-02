@@ -22,6 +22,8 @@ const LaunchContext = createContext<LaunchApi | null>(null);
 /** Time the drawn K stays on screen, and the fade that reveals the next page (matches .k-intro.out). */
 const HOLD_MS = 460;
 const FADE_MS = 220;
+/** Safety limit: the cover never stays longer than this even if the destination is slow. */
+const MAX_MS = 3500;
 
 const reduced = () =>
   typeof window !== "undefined" &&
@@ -55,20 +57,28 @@ export function LaunchSplashProvider({ children }: { children: ReactNode }) {
       const id = (seq.current += 1);
       pending.current = onFinish;
       setPhase("on");
-      // Fixed, short and not tied to the destination or to any tap: navigation starts right away in the background and the cover
-      // always fades after HOLD_MS (the destination shows its own loading state if its data is not there yet).
+      // The cover stays at least HOLD_MS and until the navigation finished (so the old screen never shows after the tap),
+      // but never longer than MAX_MS. It does not depend on any tap.
       const run = pending.current;
       pending.current = null;
+      const started = Date.now();
+      const close = () => {
+        if (seq.current !== id) return;
+        setPhase("out");
+        timers.current.push(window.setTimeout(() => setPhase("off"), FADE_MS));
+      };
+      let closed = false;
+      const finish = () => {
+        if (closed) return;
+        closed = true;
+        const wait = Math.max(0, HOLD_MS - (Date.now() - started));
+        timers.current.push(window.setTimeout(close, wait));
+      };
+      timers.current.push(window.setTimeout(finish, MAX_MS));
       void Promise.resolve()
         .then(() => run?.())
-        .catch(() => undefined);
-      timers.current.push(
-        window.setTimeout(() => {
-          if (seq.current !== id) return;
-          setPhase("out");
-          timers.current.push(window.setTimeout(() => setPhase("off"), FADE_MS));
-        }, HOLD_MS),
-      );
+        .catch(() => undefined)
+        .then(finish);
     },
     [clearTimers],
   );

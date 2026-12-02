@@ -8,9 +8,9 @@ import { toast } from "sonner";
 import { useUserId } from "@/modules/auth/auth-context";
 import { financeQueryOptions, selectFinanceData } from "@/modules/finance/queries";
 import { useHideValues, useMyProfile, useSettings } from "@/modules/settings/queries";
-import { buildReply, SUGGESTIONS, type Block, type MiniRow } from "@/modules/intelligence/chat-replies";
+import { buildReply, chartFor, SUGGESTIONS, type Block, type ChartItem, type MiniRow } from "@/modules/intelligence/chat-replies";
 import { firstName } from "@/lib/format";
-import { CategoryIcon } from "./category-icon";
+import { CategoryIcon, categoryColor } from "./category-icon";
 import { KallanOrb, type OrbState } from "./orb";
 import { askKallan, listConversations, loadConversation, type SavedConversation } from "@/modules/intelligence/ai.functions";
 import { useTypewriter } from "@/lib/use-typewriter";
@@ -130,6 +130,30 @@ function MiniList({ rows }: { rows: MiniRow[] }) {
   );
 }
 
+function ChartCard({ title, caption, items }: { title: string; caption: string; items: ChartItem[] }) {
+  return (
+    <div className="k-chartc">
+      <b className="k-chartc-t">{title}</b>
+      <div className="k-chartc-bar" role="img" aria-label={title}>
+        {items.map((it, i) => (
+          <i key={`${it.label}-${i}`} style={{ flexGrow: Math.max(0.02, it.share), background: categoryColor(it.color) }} />
+        ))}
+      </div>
+      <div className="k-chartc-rows">
+        {items.map((it, i) => (
+          <div key={`${it.label}-${i}`} className="k-chartc-row">
+            <span className="k-chartc-dot" style={{ background: categoryColor(it.color) }} />
+            <span className="k-chartc-l">{it.label}</span>
+            <span className="k-chartc-v">{it.value}</span>
+            <b className="k-chartc-p">{Math.round(it.share * 100)}%</b>
+          </div>
+        ))}
+      </div>
+      <small className="k-chartc-c">{caption}</small>
+    </div>
+  );
+}
+
 function textLength(blocks: Block[]): number {
   let n = 0;
   for (const b of blocks) if (b.kind === "p") for (const part of b.parts) n += typeof part === "string" ? part.length : part.b.length;
@@ -182,6 +206,13 @@ function Blocks({ blocks, onAsk, onNavigate, limit = Infinity }: { blocks: Block
           );
         }
         if (limit < total) return null;
+        if (blk.kind === "chart") {
+          return (
+            <div key={i} className="k-fadein">
+              <ChartCard title={blk.title} caption={blk.caption} items={blk.items} />
+            </div>
+          );
+        }
         if (blk.kind === "mini") {
           return (
             <div key={i} className="k-fadein">
@@ -297,6 +328,8 @@ function ChatOverlay({ messages, setMessages, convId, setConvId, nextId, origin,
           void qc.invalidateQueries({ queryKey: ["ai-conversations", userId] });
           blocks = textToBlocks(r.text);
           if (!blocks.length) throw new Error("empty");
+          const chart = chartFor(q, { data: resolved?.data ?? null, mode: resolved?.mode ?? "empty", now: new Date(), hidden });
+          if (chart) blocks = [...blocks, chart];
         } catch (e) {
           if (e instanceof Error && /OpenAI|configurada/.test(e.message)) toast(`${e.message} Respondendo só com os números do app.`);
           // No key yet, no network or a limit: the local, number-only answer keeps the conversation going.

@@ -235,8 +235,6 @@ export function Overview() {
       {mode !== "demo" && <HomeCelebration data={data} now={now} />}
       <div style={enter(0)}>
         <div className="k-hx" data-tod={tod}>
-          <i className="k-hx-orb" aria-hidden="true" />
-          <i className="k-hx-orb two" aria-hidden="true" />
           <div className="k-hx-top">
             <Link to="/perfil" className="k-hx-id" aria-label="Abrir perfil">
               <span className="k-hx-av">
@@ -290,26 +288,26 @@ export function Overview() {
         </div>
       </div>
 
-      <div style={enter(1)} className="k-assets">
-        <div className="k-card">
-          <div className="k-sum">
-            <div>
-              <small>Em contas</small>
-              <b><Money count value={position.availableCash} /></b>
-            </div>
-            <div>
-              <small>Investido</small>
-              <b><Money count value={position.investmentsTotal} /></b>
-            </div>
+      {(position.investmentsTotal > 0 || position.obligations > 0) && (
+        <div style={enter(1)} className="k-assets">
+          <div className="k-card">
+            {position.investmentsTotal > 0 && (
+              <div className="k-sum" style={{ ["--cols" as string]: 1 }}>
+                <div>
+                  <small>Investido</small>
+                  <b><Money count value={position.investmentsTotal} /></b>
+                </div>
+              </div>
+            )}
+            {position.obligations > 0 && (
+              <p className="px-6 py-4 text-[13px] text-muted-foreground">
+                Faturas de cartão em aberto: {fmt(position.obligations)}
+                {position.overdueInvoices > 0 ? `, sendo ${fmt(position.overdueInvoices)} vencidas` : ""}. Elas não entram no saldo acima.
+              </p>
+            )}
           </div>
-          {position.obligations > 0 && (
-            <p className="px-6 pb-4 text-[13px] text-muted-foreground">
-              Faturas de cartão em aberto: {fmt(position.obligations)}
-              {position.overdueInvoices > 0 ? `, sendo ${fmt(position.overdueInvoices)} vencidas` : ""}. Elas não entram no saldo acima.
-            </p>
-          )}
         </div>
-      </div>
+      )}
 
       <div style={enter(2)}>
         {mode === "demo" && (

@@ -11,10 +11,12 @@ import type { FinanceData, FinanceMode } from "@/modules/finance/types";
 
 export type Part = string | { b: string };
 export type MiniRow = { icon: string; color: string; label: string; value: string; sub?: string };
+export type ChartItem = { label: string; value: string; share: number; color: string; icon: string };
 export type Act = { label: string; ask?: string; to?: string };
 export type Block =
   | { kind: "p"; parts: Part[] }
   | { kind: "mini"; rows: MiniRow[] }
+  | { kind: "chart"; title: string; caption: string; items: ChartItem[] }
   | { kind: "acts"; acts: Act[] };
 
 export type ReplyInput = {
@@ -167,4 +169,40 @@ export function buildReply(question: string, input: ReplyInput): Block[] {
       { label: "Minhas metas", ask: "Como estão minhas metas?" },
     ),
   ];
+}
+
+
+/**
+ * Explanatory chart shown under the AI text. Built only from the app's own calculations (never from model output),
+ * so every number in it is the same one the screens show. Returns null when the question has no chart.
+ */
+export function chartFor(question: string, input: Pick<ReplyInput, "data" | "mode" | "now" | "hidden">): Block | null {
+  const { data, mode, now, hidden } = input;
+  if (!data || mode === "empty") return null;
+  const x = norm(question);
+  const m = (n: number) => (hidden ? "R$ ••••••" : formatBRL(n));
+  if (/gast|despes|categoria|onde .*(vai|foi|dinheiro)|maior|economiz|cortar|reduzir|\bmes\b|saidas/.test(x)) {
+    const cats = categoryBreakdown(data.transactions, data.categories, monthKeyOf(now));
+    if (!cats.length) return null;
+    const top = cats.slice(0, 5);
+    const rest = cats.slice(5);
+    const items: ChartItem[] = top.map((c) => ({ label: c.name, value: m(c.total), share: c.share, color: c.color, icon: c.icon }));
+    if (rest.length) {
+      const total = rest.reduce((s, c) => s + c.total, 0);
+      const share = rest.reduce((s, c) => s + c.share, 0);
+      items.push({ label: "Outras", value: m(total), share, color: "slate", icon: "receipt" });
+    }
+    return { kind: "chart", title: "Para onde foi o dinheiro", caption: "Cada cor é uma categoria. O tamanho mostra quanto das saídas do mês ela representa.", items };
+  }
+  if (/meta|reserva|objetivo|guardar|poupar/.test(x)) {
+    const goals = data.goals.filter((g) => g.status === "active").slice(0, 5);
+    if (!goals.length) return null;
+    return {
+      kind: "chart",
+      title: "Progresso das metas",
+      caption: "A barra mostra quanto você já guardou do valor de cada meta.",
+      items: goals.map((g) => ({ label: g.title, value: `${m(toNumber(g.current_amount))} de ${m(toNumber(g.target_amount))}`, share: Math.min(1, goalProgress(g)), color: "violet", icon: "target" })),
+    };
+  }
+  return null;
 }
