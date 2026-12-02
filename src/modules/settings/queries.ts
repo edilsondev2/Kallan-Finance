@@ -93,7 +93,7 @@ export function useUpdateProfile() {
   const userId = useUserId();
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (patch: Partial<Pick<Profile, "display_name" | "avatar_url" | "bio" | "city" | "segment">>) => {
+    mutationFn: async (patch: Partial<Pick<Profile, "display_name" | "avatar_url">>) => {
       const { data, error } = await supabase.from("profiles").update(patch).eq("id", userId).select("*").single();
       if (error) throw error;
       return data;
