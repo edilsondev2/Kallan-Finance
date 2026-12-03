@@ -1,5 +1,6 @@
 import { malvo, MalvoError } from './malvo.server';
 import type { ProviderItem } from './provider';
+import { suggestCategory } from './categorize';
 import { isCardAccount, mapBankAccount, mapCard, mapInvestment, mapInvoices, mapTransaction, type Ctx, type MalvoAccount, type MalvoBill, type MalvoInvestment, type MalvoTransaction } from './sync';
 
 /** Reads an item's data from Malvo and stores it as `open_finance` rows. Server only; uses the service role. */
@@ -94,6 +95,7 @@ export async function syncConnection(conn: ConnectionRef): Promise<SyncSummary> 
     if (!target) continue;
     const txs = await guard('movimentações', () => transactionsOf(a.id));
     const rows = dedupe((txs ?? []).map(t => mapTransaction(t, target, ctx)).filter((r): r is NonNullable<typeof r> => r !== null));
+    await categorizeRows(db, conn.user_id, rows);
     for (let i = 0; i < rows.length; i += 500) {
       const res = await db.from('transactions').upsert(rows.slice(i, i + 500), { onConflict: ON_CONFLICT });
       save('as movimentações', res.error);
@@ -181,3 +183,32 @@ export async function inspectConnection(conn: ConnectionRef): Promise<InspectRes
   } catch (e) { warnings.push(`investimentos: ${describe(e)}`); }
   return { item: { status: item.status, executionStatus: item.executionStatus ?? null, lastUpdatedAt: item.lastUpdatedAt ?? null, connector: item.connector.name, test: isTestConnection(conn) }, accounts: outAccounts, investments: outInv, warnings };
 }
+
+
+/**
+ * Fills `category_id` on imported rows: keeps whatever category the person already chose, otherwise suggests one from the
+ * description (see categorize.ts). A failure here never blocks the import: rows simply stay uncategorized.
+ */
+async function categorizeRows(db: Awaited<ReturnType<typeof getDb>>, userId: string, rows: { external_id?: string | null; description: string; direction: 'in' | 'out'; category_id?: string | null }[]) {
+  try {
+    if (!rows.length) return;
+    const cats = await db.from('categories').select('id, name, user_id').eq('scope', 'personal').or(`user_id.is.null,user_id.eq.${userId}`);
+    if (cats.error) return;
+    const byName = new Map<string, string>();
+    for (const c of cats.data ?? []) if (!byName.has(c.name) || c.user_id) byName.set(c.name, c.id);
+    const kept = new Map<string, string>();
+    const ids = rows.map(r => r.external_id).filter((x): x is string => !!x);
+    for (let i = 0; i < ids.length; i += 200) {
+      const ex = await db.from('transactions').select('external_id, category_id').eq('user_id', userId).eq('source', 'open_finance').in('external_id', ids.slice(i, i + 200));
+      if (ex.error) return;
+      for (const r of ex.data ?? []) if (r.external_id && r.category_id) kept.set(r.external_id, r.category_id);
+    }
+    for (const r of rows) {
+      const own = r.external_id ? kept.get(r.external_id) : undefined;
+      r.category_id = own ?? byName.get(suggestCategory(r.description, r.direction)) ?? null;
+    }
+  } catch (e) {
+    console.error('[open-finance] categorize skipped', e instanceof Error ? e.message : 'erro');
+  }
+}
+const getDb = async () => (await import('@/integrations/supabase/client.server')).supabaseAdmin;

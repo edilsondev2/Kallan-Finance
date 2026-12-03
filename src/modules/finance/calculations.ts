@@ -25,9 +25,14 @@ export function inMonth(dateStr: string, k: MonthKey): boolean {
   return d.getFullYear() === k.year && d.getMonth() === k.month;
 }
 
-/** Transfers between own accounts are excluded from income/expense. */
-export function countsAsFlow(tx: Pick<Transaction, "type">): boolean {
-  return tx.type !== "transfer";
+/**
+ * Transfers between own accounts are excluded from income/expense. So are credits that land on a credit card
+ * (bill payments received, refunds): they settle debt, they are not income, and counting them would inflate "entradas".
+ */
+export function countsAsFlow(tx: Pick<Transaction, "type"> & Partial<Pick<Transaction, "source" | "card_id" | "direction">>): boolean {
+  if (tx.type === "transfer") return false;
+  if (tx.source === "open_finance" && tx.card_id && tx.direction === "in") return false;
+  return true;
 }
 
 export type MonthSummary = { income: number; expenses: number; result: number; count: number };

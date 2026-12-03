@@ -92,19 +92,9 @@ export function ConnectionsPage() {
         </Button>
       </section>
 
-      <section className="mt-6 grid gap-3 md:grid-cols-3">
-        {TRUST.map((t, i) => (
-          <div key={t.title} className="k-cn-trust k-up" style={{ "--n": i + 2 } as CSSProperties}>
-            <t.icon aria-hidden="true" />
-            <h2>{t.title}</h2>
-            <p>{t.text}</p>
-          </div>
-        ))}
-      </section>
-
-      {connections.length > 0 && <section className="mt-8">
+      {connections.length > 0 && <section className="mt-6" aria-label="Instituições conectadas">
         <h2 className="text-lg font-semibold">Suas conexões</h2>
-        <p className="mt-2 text-sm text-muted-foreground">Os dados importados aparecem no Início, na Carteira e no Extrato. Conexões de teste ficam marcadas como teste e podem ser removidas.</p>
+        <p className="mt-2 text-sm text-muted-foreground">Os dados importados aparecem no Início, no Patrimônio e em Gastos. Conexões de teste ficam marcadas como teste e podem ser removidas.</p>
         {connections.map(c => <div key={c.id} className="flex flex-wrap items-center gap-3 border-b border-border py-4">
           <InstitutionAvatar name={c.institution_name} size={44} />
           <div className="min-w-0 flex-1">
@@ -116,6 +106,20 @@ export function ConnectionsPage() {
           {c.status !== 'revoked' && <Button variant="ghost" size="icon" aria-label={c.provider === 'malvo_sandbox' ? `Remover conexão de teste ${c.institution_name}` : `Revogar ${c.institution_name}`} title={c.provider === 'malvo_sandbox' ? 'Remover conexão e dados de teste' : 'Revogar consentimento'} disabled={busy === c.id} onClick={() => void action(c.id, true)}>{c.provider === 'malvo_sandbox' ? <Trash2 /> : <Unplug />}</Button>}
         </div>)}
       </section>}
+      <details className="k-cn-how mt-8">
+        <summary>Como funciona e sua segurança</summary>
+      <section className="mt-4 grid gap-3 md:grid-cols-3">
+        {TRUST.map((t, i) => (
+          <div key={t.title} className="k-cn-trust k-up" style={{ "--n": i + 2 } as CSSProperties}>
+            <t.icon aria-hidden="true" />
+            <h2>{t.title}</h2>
+            <p>{t.text}</p>
+          </div>
+        ))}
+      </section>
+
+      </details>
+
       {open && <ConnectFlow onClose={() => setOpen(false)} />}
       {inspecting && <ConnectionInspector connectionId={inspecting.id} name={inspecting.name} onClose={() => setInspecting(null)} />}
     </Page>
