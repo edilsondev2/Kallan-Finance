@@ -12,6 +12,7 @@ import { InstitutionAvatar } from "@/components/kallan/institution-avatar";
 import { CategoryIcon, categoryColor } from "@/components/kallan/category-icon";
 import { TxLogo } from "@/components/kallan/tx-logo";
 import { formatBRL, formatDate, formatPercent, parseLocalDate, toNumber } from "@/lib/format";
+import { useHideValues } from "@/modules/settings/queries";
 import { useBudgets, useSetBudget } from "../budgets";
 import { useFinanceData } from "../queries";
 import { categoryBreakdown, countsAsFlow, financialPosition, monthKeyOf, monthSummary, prevMonth, relativeChange, type CategorySlice, type MonthKey } from "../calculations";
@@ -123,6 +124,8 @@ function CategoriesTab({ data, onOpenCategory }: { data: FinanceData; onOpenCate
   const total = slices.reduce((s, c) => s + c.total, 0);
   const prev = useMemo(() => monthSummary(data.transactions, prevMonth(month)).expenses, [data, month]);
   const change = relativeChange(total, prev);
+  const [hide] = useHideValues();
+  const brl = (n: number) => (hide ? "R$ ••••••" : formatBRL(n));
   const budgets = useBudgets();
   const limits = budgets.data?.byCategory ?? {};
   const canBudget = budgets.data?.available === true;
@@ -162,7 +165,7 @@ function CategoriesTab({ data, onOpenCategory }: { data: FinanceData; onOpenCate
                         <div className="k-cat-meter" role="img" aria-label={`${Math.round(used * 100)}% do limite usado`}>
                           <i className={used >= 1 ? "over" : used >= 0.8 ? "warn" : ""} style={{ width: `${Math.min(100, used * 100)}%` }} />
                         </div>
-                        <span>{used >= 1 ? `Passou ${formatBRL(c.total - limit)} do limite de ${formatBRL(limit)}` : `${formatBRL(limit - c.total)} restantes de ${formatBRL(limit)}`}</span>
+                        <span>{used >= 1 ? `Passou ${brl(c.total - limit)} do limite de ${brl(limit)}` : `${brl(limit - c.total)} restantes de ${brl(limit)}`}</span>
                       </>
                     ) : (
                       <span>Sem limite definido</span>
@@ -249,6 +252,7 @@ function RecentRow({ tx }: { tx: Transaction }) {
 }
 
 function CardsTab({ data, onAll }: { data: FinanceData; onAll: () => void }) {
+  const [hide] = useHideValues();
   const p = financialPosition(data.accounts, data.investments, data.invoices, data.cards);
   const cards = data.cards.slice(0, 3);
   const [sel, setSel] = useState<string | null>(null);
@@ -290,7 +294,7 @@ function CardsTab({ data, onAll }: { data: FinanceData; onAll: () => void }) {
       {card && (
         <div className="k-card-sum">
           <div><small>Fatura em aberto</small>{openInvoice ? <Money value={openInvoice.amount} /> : <b>Sem fatura em aberto</b>}{openInvoice?.due_date && <em>vence {formatDate(openInvoice.due_date, { day: "2-digit", month: "short" })}</em>}</div>
-          <div><small>Limite usado</small>{used !== null ? <Money value={used} /> : <b>—</b>}{card.credit_limit != null && <em>de {formatBRL(card.credit_limit)}</em>}</div>
+          <div><small>Limite usado</small>{used !== null ? <Money value={used} /> : <b>—</b>}{card.credit_limit != null && <em>de {hide ? "R$ ••••••" : formatBRL(card.credit_limit)}</em>}</div>
         </div>
       )}
 
