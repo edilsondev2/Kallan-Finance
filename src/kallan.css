@@ -4583,3 +4583,76 @@ a[class*="k-"] {
 .k-flow-cards small { display: block; color: var(--muted-foreground); font-size: 13px; }
 .k-flow-cards b, .k-flow-cards div > div > span { font-weight: 700; font-size: 20px; font-variant-numeric: tabular-nums; }
 @media (prefers-reduced-motion: reduce) { .k-spl-cur, .k-ring-arc { animation: none; stroke-dashoffset: 0; } }
+
+/* ===== Fundo e Home mais atraentes (modo escuro) ===== */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .k-aurora {
+    background:
+      radial-gradient(75% 42% at 8% -4%, rgba(124, 77, 255, 0.30), transparent 62%),
+      radial-gradient(60% 36% at 100% 14%, rgba(45, 212, 191, 0.15), transparent 62%),
+      radial-gradient(90% 50% at 50% 112%, rgba(76, 44, 190, 0.26), transparent 66%),
+      linear-gradient(180deg, #0c0b16 0%, #07070b 55%, #09081a 100%);
+  }
+  :root:not([data-theme="light"]) .k-aurora::before, :root:not([data-theme="light"]) .k-aurora::after {
+    display: none;
+  }
+  :root:not([data-theme="light"]) .k-hx {
+    background:
+      radial-gradient(90% 70% at 12% 0%, rgba(124, 77, 255, 0.38), transparent 62%),
+      radial-gradient(70% 60% at 100% 8%, rgba(45, 212, 191, 0.20), transparent 65%),
+      linear-gradient(180deg, rgba(18, 16, 38, 0.92) 0%, rgba(10, 10, 20, 0.55) 100%);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  }
+  :root:not([data-theme="light"]) .k-hx::before {
+    background: linear-gradient(180deg, transparent 55%, rgba(124, 77, 255, 0.16) 100%);
+  }
+  :root:not([data-theme="light"]) .k-hx-ai {
+    background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.18); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 10px 26px -12px rgba(124, 77, 255, 0.65);
+  }
+  :root:not([data-theme="light"]) .k-hx-act.pri .k-hx-ai {
+    background: linear-gradient(135deg, #8b6bff, #5b2fd1); border-color: transparent; box-shadow: 0 14px 30px -10px rgba(124, 77, 255, 0.85);
+  }
+  :root:not([data-theme="light"]) .k-card {
+    background: linear-gradient(160deg, rgba(124, 77, 255, 0.07), transparent 55%), var(--glass);
+  }
+}
+:root[data-theme="dark"] .k-aurora {
+  background:
+      radial-gradient(75% 42% at 8% -4%, rgba(124, 77, 255, 0.30), transparent 62%),
+      radial-gradient(60% 36% at 100% 14%, rgba(45, 212, 191, 0.15), transparent 62%),
+      radial-gradient(90% 50% at 50% 112%, rgba(76, 44, 190, 0.26), transparent 66%),
+      linear-gradient(180deg, #0c0b16 0%, #07070b 55%, #09081a 100%);
+}
+:root[data-theme="dark"] .k-aurora::before, :root[data-theme="dark"] .k-aurora::after {
+  display: none;
+}
+:root[data-theme="dark"] .k-hx {
+  background:
+      radial-gradient(90% 70% at 12% 0%, rgba(124, 77, 255, 0.38), transparent 62%),
+      radial-gradient(70% 60% at 100% 8%, rgba(45, 212, 191, 0.20), transparent 65%),
+      linear-gradient(180deg, rgba(18, 16, 38, 0.92) 0%, rgba(10, 10, 20, 0.55) 100%);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+:root[data-theme="dark"] .k-hx::before {
+  background: linear-gradient(180deg, transparent 55%, rgba(124, 77, 255, 0.16) 100%);
+}
+:root[data-theme="dark"] .k-hx-ai {
+  background: rgba(255, 255, 255, 0.07); border-color: rgba(255, 255, 255, 0.18); -webkit-backdrop-filter: blur(12px); backdrop-filter: blur(12px); box-shadow: 0 10px 26px -12px rgba(124, 77, 255, 0.65);
+}
+:root[data-theme="dark"] .k-hx-act.pri .k-hx-ai {
+  background: linear-gradient(135deg, #8b6bff, #5b2fd1); border-color: transparent; box-shadow: 0 14px 30px -10px rgba(124, 77, 255, 0.85);
+}
+:root[data-theme="dark"] .k-card {
+  background: linear-gradient(160deg, rgba(124, 77, 255, 0.07), transparent 55%), var(--glass);
+}
+
+/* PWA: sem zoom por toque duplo e sem zoom automático ao focar campos no iPhone */
+html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
+@media (max-width: 820px) {
+  input:not([type="checkbox"]):not([type="radio"]), select, textarea { font-size: 16px !important; }
+}
+
+.k-cn-how > summary { cursor: pointer; list-style: none; padding: 14px 16px; border-radius: 18px; border: 1px solid var(--border); font-weight: 600; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+.k-cn-how > summary::-webkit-details-marker { display: none; }
+.k-cn-how > summary::after { content: "+"; font-size: 20px; color: var(--muted-foreground); }
+.k-cn-how[open] > summary::after { content: "−"; }
