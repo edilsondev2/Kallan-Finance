@@ -1,16 +1,16 @@
 import { useMemo, useState } from "react";
-import { ArrowDown, ArrowUp, ArrowUpRight, ArrowDownRight, CreditCard, Landmark, TrendingUp } from "lucide-react";
+import { ArrowUpRight, ArrowDownRight, CreditCard, Landmark, TrendingUp } from "lucide-react";
 import { Page, PageHeader } from "@/components/kallan/page";
 import { DemoBadge } from "@/components/kallan/badges";
 import { Money } from "@/components/kallan/money";
 import { InstitutionAvatar } from "@/components/kallan/institution-avatar";
-import { CategoryIcon } from "@/components/kallan/category-icon";
 import { formatPercent, toNumber } from "@/lib/format";
 import { useFinanceData } from "../queries";
-import { cashVariation, categoryBreakdown, financialPosition, monthKeyOf, monthSummary, prevMonth, type MonthKey } from "../calculations";
+import { cashVariation, financialPosition } from "../calculations";
 import type { FinanceData } from "../types";
 import { SeriesLine } from "./charts";
 import { WalletPage } from "./wallet";
+import { FlowTab } from "./flow";
 
 type Tab = "patrimonio" | "investimentos" | "fluxo" | "contas";
 const TABS: { key: Tab; label: string }[] = [
@@ -157,79 +157,3 @@ function InvestTab({ data }: { data: FinanceData }) {
     </>
   );
 }
-
-function FlowTab({ data }: { data: FinanceData }) {
-  const [period, setPeriod] = useState<"ano" | "6m">("ano");
-  const now = useMemo(() => new Date(), []);
-  const keys = useMemo(() => {
-    const ref = monthKeyOf(now);
-    const n = period === "ano" ? ref.month + 1 : 6;
-    const out: MonthKey[] = [];
-    let k = ref;
-    for (let i = 0; i < n; i++) { out.unshift(k); k = prevMonth(k); }
-    return out;
-  }, [period, now]);
-  const months = useMemo(() => keys.map((k) => ({ k, ...monthSummary(data.transactions, k), label: new Date(k.year, k.month, 1).toLocaleDateString("pt-BR", { month: "short" }).replace(".", "") })), [keys, data.transactions]);
-  const income = months.reduce((s, m) => s + m.income, 0);
-  const expenses = months.reduce((s, m) => s + m.expenses, 0);
-  const result = income - expenses;
-  const max = Math.max(1, ...months.flatMap((m) => [m.income, m.expenses]));
-  const cats = useMemo(() => {
-    const acc = new Map<string, { name: string; icon: string; color: string; total: number }>();
-    for (const k of keys) {
-      for (const c of categoryBreakdown(data.transactions, data.categories, k)) {
-        const key = c.categoryId ?? "none";
-        const cur = acc.get(key) ?? { name: c.name, icon: c.icon, color: c.color, total: 0 };
-        cur.total += c.total;
-        acc.set(key, cur);
-      }
-    }
-    const all = [...acc.values()].sort((a, b) => b.total - a.total);
-    const sum = all.reduce((s, c) => s + c.total, 0) || 1;
-    return all.slice(0, 6).map((c) => ({ ...c, share: c.total / sum }));
-  }, [keys, data]);
-  return (
-    <>
-      <div className="k-nw-top">
-        <Money value={Math.abs(result)} count className="k-nw-big" />
-        <div className="k-nw-var">
-          <b className={result >= 0 ? "up" : "down"}>{result >= 0 ? "Sobrou" : "Faltou"}</b>
-          <button type="button" className="k-pill-btn" onClick={() => setPeriod(period === "ano" ? "6m" : "ano")}>{period === "ano" ? "Este ano" : "Últimos 6 meses"} ⇄</button>
-        </div>
-      </div>
-      <div className="k-bars k-bars-flow" role="img" aria-label="Entradas e saídas por mês" style={{ gridTemplateColumns: `repeat(${Math.max(1, months.length)}, 1fr)` }}>
-        {months.map((m) => (
-          <div key={`${m.k.year}-${m.k.month}`} className="k-bars-col">
-            <div className="k-bars-pair">
-              <i className="in" style={{ height: `${Math.max(3, (m.income / max) * 100)}%` }} />
-              <i className="out" style={{ height: `${Math.max(3, (m.expenses / max) * 100)}%` }} />
-            </div>
-            <span>{m.label}</span>
-          </div>
-        ))}
-      </div>
-      <div className="k-bars-legend"><span><i className="in" /> Entrou</span><span><i className="out" /> Saiu</span></div>
-      <div className="k-flow-cards">
-        <div className="in"><span><ArrowDown /></span><div><small>Entrou</small><Money value={income} /></div></div>
-        <div className="out"><span><ArrowUp /></span><div><small>Saiu</small><Money value={expenses} /></div></div>
-      </div>
-      {cats.length > 0 && (
-        <>
-          <div className="k-sp-sec"><h2>Para onde foi</h2></div>
-          <div className="k-nw-list">
-            {cats.map((c) => (
-              <div key={c.name} className="k-nw-row">
-                <CategoryIcon icon={c.icon} color={c.color} className="size-11 rounded-2xl" />
-                <span className="k-nw-name"><b>{c.name}</b></span>
-                <Money value={c.total} className="k-nw-v" />
-                <span className="k-nw-pct">{(c.share * 100).toFixed(1).replace(".", ",")}%</span>
-              </div>
-            ))}
-          </div>
-        </>
-      )}
-      {!cats.length && <p className="k-sp-empty">Sem saídas no período.</p>}
-    </>
-  );
-}
-
