@@ -6,6 +6,7 @@ import { Page } from "@/components/kallan/page";
 import { Money } from "@/components/kallan/money";
 import { DemoBadge } from "@/components/kallan/badges";
 import { CategoryIcon, categoryColor } from "@/components/kallan/category-icon";
+import { Ring, SpendLine, spentSoFar } from "./charts";
 import { ErrorState, LoadingCards } from "@/components/kallan/states";
 import { UserAvatar } from "@/components/kallan/user-avatar";
 import { useUnreadCount } from "@/components/kallan/app-shell";
@@ -153,13 +154,14 @@ export function Overview() {
       quality: dataQuality(data),
       variation: cashVariation(data.snapshots, data.accounts, 30, now),
       bills: upcomingInvoices(data, now),
+      spent: spentSoFar(data.transactions, now),
     };
   }, [data]);
 
   if (isError) return <Page><ErrorState onRetry={refetch} /></Page>;
   if (isLoading || !data || !derived) return <Page><LoadingCards /></Page>;
 
-  const { now, ref, recent, position, month, cats, insights, quality, variation, bills } = derived;
+  const { now, ref, recent, position, month, cats, insights, quality, variation, bills, spent } = derived;
   const goals = data.goals.filter((g) => g.status === "active");
   const catById = new Map(data.categories.map((c) => [c.id, c]));
 
@@ -313,6 +315,32 @@ export function Overview() {
           )}
         </div>
       </div>
+
+      <section style={enter(2)} className="k-spend">
+        <div className="k-sec"><h2>Gastos de {monthLabel(now)}</h2></div>
+        <div className="k-spend-top">
+          <Money value={spent.current} count className="k-spend-big" />
+          <small>
+            {spent.previousSame > 0
+              ? `${spent.current >= spent.previousSame ? "+" : "−"}${formatPercent(Math.abs((spent.current - spent.previousSame) / spent.previousSame))} em relação ao mesmo período do mês passado`
+              : "Sem gastos no mesmo período do mês passado para comparar"}
+          </small>
+        </div>
+        <SpendLine transactions={data.transactions} now={now} />
+        <div className="k-spl-days"><span>1</span><span>{Math.ceil(spent.days / 2)}</span><span>{spent.days}</span></div>
+        <div className="k-spl-legend"><span><i className="cur" /> Este mês</span><span><i className="prev" /> Mês passado</span></div>
+        {cats.length > 0 && (
+          <div className="k-rings">
+            {cats.slice(0, 5).map((c) => (
+              <div key={c.categoryId ?? "none"} className="k-rings-i">
+                <Ring share={c.share} color={categoryColor(c.color)}><CategoryIcon icon={c.icon} color={c.color} className="size-[46px] rounded-full" /></Ring>
+                <b>{c.name}</b>
+                <Money value={c.total} />
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       <div style={enter(2)}>
         {mode === "demo" && (
