@@ -266,3 +266,16 @@ export const listMyConnections = createServerFn({ method: 'GET' }).middleware([r
   if (error) throw new Error('Não foi possível carregar suas conexões.');
   return data ?? [];
 });
+
+/**
+ * Refreshes the signed-in user's own real connections in the background (the app calls it when it opens or comes back to the foreground).
+ * Skips connections synced in the last 30 minutes, only reads what the provider already holds, and never creates consents.
+ */
+export const autoRefreshMine = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .handler(async ({ context }) => {
+    (await import('@/lib/rate-limit.server')).rateLimit(`autoRefreshMine:${context.userId}`, 6, 60000);
+    const { runDailySync } = await import('./daily-sync.server');
+    const r = await runDailySync(new Date(), { userId: context.userId, minAgeH: 0.5, budgetMs: 40_000 });
+    return { synced: r.synced, checked: r.checked };
+  });

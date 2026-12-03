@@ -12,13 +12,16 @@ const BUDGET_MS = 50_000;
 
 export interface DailySyncReport { checked: number; synced: number; skipped: number; failed: number; expired: number; revoked: number; stoppedEarly: boolean }
 
-export async function runDailySync(now = new Date()): Promise<DailySyncReport> {
+export interface SyncOptions { userId?: string; minAgeH?: number; budgetMs?: number }
+
+export async function runDailySync(now = new Date(), opts: SyncOptions = {}): Promise<DailySyncReport> {
   const { supabaseAdmin: db } = await import('@/integrations/supabase/client.server');
   const { MalvoProvider, MalvoError } = await import('./malvo.server');
   const { syncConnection } = await import('./sync.server');
   const report: DailySyncReport = { checked: 0, synced: 0, skipped: 0, failed: 0, expired: 0, revoked: 0, stoppedEarly: false };
-  const cutoff = new Date(now.getTime() - MIN_AGE_H * 3600_000).toISOString();
-  const { data, error } = await db
+  const cutoff = new Date(now.getTime() - (opts.minAgeH ?? MIN_AGE_H) * 3600_000).toISOString();
+  const budget = opts.budgetMs ?? BUDGET_MS;
+  let query = db
     .from('of_connections')
     .select('id, user_id, provider, provider_item_id, institution_name, status, last_sync_at')
     .eq('provider', 'malvo')
@@ -27,11 +30,13 @@ export async function runDailySync(now = new Date()): Promise<DailySyncReport> {
     .or(`last_sync_at.is.null,last_sync_at.lt.${cutoff}`)
     .order('last_sync_at', { ascending: true, nullsFirst: true })
     .limit(BATCH);
+  if (opts.userId) query = query.eq('user_id', opts.userId);
+  const { data, error } = await query;
   if (error) throw new Error('Não foi possível listar as conexões.');
   const provider = new MalvoProvider();
   const started = Date.now();
   for (const c of data ?? []) {
-    if (Date.now() - started > BUDGET_MS) { report.stoppedEarly = true; break; }
+    if (Date.now() - started > budget) { report.stoppedEarly = true; break; }
     if (!c.provider_item_id) { report.skipped++; continue; }
     report.checked++;
     const conn = { id: c.id, user_id: c.user_id, provider: c.provider, provider_item_id: c.provider_item_id, institution_name: c.institution_name };
