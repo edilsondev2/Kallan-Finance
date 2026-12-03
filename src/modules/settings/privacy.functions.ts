@@ -36,6 +36,11 @@ export const exportMyData = createServerFn({ method: 'POST' }).middleware([requi
     }
     out[table] = all;
   }
+  // Optional table (exists only after the budgets migration): a missing table must never break the export.
+  try {
+    const b = await db.from('category_budgets').select('*').eq('user_id', context.userId).limit(1000);
+    if (!b.error) out['category_budgets'] = b.data ?? [];
+  } catch { /* table not created yet */ }
   const c = await db.from('of_connections').select(CONNECTION_COLUMNS).eq('user_id', context.userId).limit(500);
   if (c.error) throw new Error('Não foi possível reunir suas conexões.');
   out['of_connections'] = c.data ?? [];
