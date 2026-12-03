@@ -590,7 +590,7 @@ function ChatOverlay({ messages, setMessages, convId, setConvId, nextId, origin,
                   <span className="grow"><b>Comunidade</b><small>Troque ideias com outros empreendedores</small></span>
                   <ChevronRight />
                 </Link>
-                <Link to="/configuracoes" className="k-row" onClick={onClose}>
+                <Link to="/perfil" className="k-row" onClick={onClose}>
                   <span className="k-tile"><Settings /></span>
                   <span className="grow"><b>Configurações</b><small>Preferências e privacidade</small></span>
                   <ChevronRight />
