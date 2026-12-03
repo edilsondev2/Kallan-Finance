@@ -6,7 +6,7 @@ import { FinanceError, FinanceNotFound, FinancePending } from "@/modules/finance
 import { pageHead } from "@/lib/metadata";
 
 export const Route = createFileRoute("/_authenticated/_app/movimentacoes")({
-  validateSearch: z.object({ tab:z.enum(["categorias","cartoes","estatisticas","extrato"]).optional(), q:z.coerce.string().optional(), category:z.coerce.string().optional(), type:z.coerce.string().optional(), from:z.coerce.string().optional(), until:z.coerce.string().optional(), institution:z.coerce.string().optional(), min:z.coerce.string().optional(), max:z.coerce.string().optional() }),
+  validateSearch: z.object({ tab:z.enum(["categorias","cartoes","extrato"]).optional(), q:z.coerce.string().optional(), category:z.coerce.string().optional(), type:z.coerce.string().optional(), from:z.coerce.string().optional(), until:z.coerce.string().optional(), institution:z.coerce.string().optional(), min:z.coerce.string().optional(), max:z.coerce.string().optional() }),
   head: () => pageHead("Gastos", "Veja categorias, cartões, estatísticas e pesquise entradas, saídas e registros por data, valor, categoria e instituição."),
   loader: ({ context }) => context.queryClient.ensureQueryData(financeQueryOptions(context.user.id)),
   errorComponent: FinanceError,

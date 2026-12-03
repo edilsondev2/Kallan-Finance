@@ -1,12 +1,12 @@
 import { TxLogo } from "@/components/kallan/tx-logo";
-import { useEffect, useMemo, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useEffect, useMemo, type CSSProperties } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowDownRight, ArrowUpRight, Bell, ChevronRight, Eye, EyeOff, Landmark, Plus, Sparkles, Target } from "lucide-react";
 import { Page } from "@/components/kallan/page";
 import { Money } from "@/components/kallan/money";
 import { DemoBadge } from "@/components/kallan/badges";
 import { CategoryIcon, categoryColor } from "@/components/kallan/category-icon";
-import { Ring, SpendLine, spentSoFar } from "./charts";
+import { Ring as ProgressRing, SpendLine, spentSoFar } from "./charts";
 import { ErrorState, LoadingCards } from "@/components/kallan/states";
 import { UserAvatar } from "@/components/kallan/user-avatar";
 import { useUnreadCount } from "@/components/kallan/app-shell";
@@ -117,7 +117,7 @@ export function Overview() {
     const metas = [...document.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]')];
     const previous = metas.map((m) => m.content);
     metas.forEach((m) => {
-      m.content = "#17141f";
+      m.content = "#000000";
     });
     return () => metas.forEach((m, i) => {
       m.content = previous[i] ?? m.content;
@@ -128,9 +128,6 @@ export function Overview() {
   const { data: unread = 0 } = useUnreadCount();
   const [hidden, toggleHidden] = useHideValues();
   const { openChat } = useKallanChat();
-  const [activeCat, setActiveCat] = useState<string | null>(null);
-  const [allCats, setAllCats] = useState(false);
-  const [more, setMore] = useState(false);
 
   const derived = useMemo(() => {
     if (!data) return null;
@@ -168,50 +165,7 @@ export function Overview() {
   const fmt = (n: number) => (hidden ? "R$ ••••••" : formatBRL(n));
   const name = firstName(profile?.display_name);
   const rawUsed = month.income > 0 ? month.expenses / month.income : 0;
-  const used = Math.min(1, rawUsed); // the bar is capped; the mood uses the real ratio
   const ratio = variation && variation.previous !== 0 ? variation.change / Math.abs(variation.previous) : null;
-
-  // Donut
-  const R = 62;
-  const C = 2 * Math.PI * R;
-  const catKey = (c: { categoryId: string | null }) => c.categoryId ?? "none";
-  const selected = activeCat ? cats.find((c) => catKey(c) === activeCat) : undefined;
-  let offset = 0;
-  const segments = cats.map((c, idx) => {
-    const len = c.share * C;
-    const vis = Math.max(len - 3, 0.5);
-    const key = catKey(c);
-    const on = activeCat === key;
-    const el = (
-      <circle
-        key={key}
-        className={cn("seg", activeCat && !on && "dim")}
-        cx={80}
-        cy={80}
-        r={R}
-        fill="none"
-        style={{ stroke: categoryColor(c.color), "--i": idx } as CSSProperties}
-        strokeWidth={on ? 24 : 20}
-        strokeDasharray={`${vis} ${C - vis}`}
-        strokeDashoffset={-offset}
-        transform="rotate(-90 80 80)"
-        tabIndex={0}
-        role="button"
-        aria-label={`${c.name}: ${fmt(c.total)}`}
-        onClick={() => setActiveCat(on ? null : key)}
-        onKeyDown={(e: KeyboardEvent<SVGCircleElement>) => {
-          if (e.key === "Enter" || e.key === " ") {
-            e.preventDefault();
-            setActiveCat(on ? null : key);
-          }
-        }}
-      />
-    );
-    offset += len;
-    return el;
-  });
-  const biggest = cats[0];
-  const visibleCats = allCats ? cats : cats.slice(0, 4);
 
   const pillText = ratio !== null
     ? `Patrimônio ${ratio >= 0 ? "+" : "−"}${formatPercent(Math.abs(ratio))} em 30 dias`
@@ -295,27 +249,6 @@ export function Overview() {
         </div>
       </div>
 
-      <div style={enter(1)} className="k-assets">
-        <div className="k-card">
-          <div className="k-sum">
-            <div>
-              <small>Em contas</small>
-              <b><Money count value={position.availableCash} /></b>
-            </div>
-            <div>
-              <small>Investido</small>
-              <b><Money count value={position.investmentsTotal} /></b>
-            </div>
-          </div>
-          {position.obligations > 0 && (
-            <p className="px-6 pb-4 text-[13px] text-muted-foreground">
-              O patrimônio já desconta {fmt(position.obligations)} em faturas
-              {position.overdueInvoices > 0 ? `, sendo ${fmt(position.overdueInvoices)} vencidas` : " em aberto"}.
-            </p>
-          )}
-        </div>
-      </div>
-
       <section style={enter(2)} className="k-spend">
         <div className="k-sec"><h2>Gastos de {monthLabel(now)}</h2></div>
         <div className="k-spend-top">
@@ -333,7 +266,7 @@ export function Overview() {
           <div className="k-rings">
             {cats.slice(0, 5).map((c) => (
               <div key={c.categoryId ?? "none"} className="k-rings-i">
-                <Ring share={c.share} color={categoryColor(c.color)}><CategoryIcon icon={c.icon} color={c.color} className="size-[46px] rounded-full" /></Ring>
+                <ProgressRing share={c.share} color={categoryColor(c.color)}><CategoryIcon icon={c.icon} color={c.color} className="size-[46px] rounded-full" /></ProgressRing>
                 <b>{c.name}</b>
                 <Money value={c.total} />
               </div>
@@ -368,107 +301,6 @@ export function Overview() {
         </div>
       </div>
 
-      <section style={enter(3)}>
-        <div className="k-sec">
-          <h2>Resumo do mês</h2>
-          <small>{monthLabel(now)}</small>
-        </div>
-        <div className="k-card k-month">
-          <div className="k-m-top">
-            <div>
-              <small><i className="k-dt in" />Entradas</small>
-              <b><Money count value={month.income} /></b>
-            </div>
-            <div>
-              <small><i className="k-dt out" />Saídas</small>
-              <b><Money count value={month.expenses} /></b>
-            </div>
-          </div>
-          <div className="k-m-bar" role="img" aria-label={`Você gastou ${Math.round(rawUsed * 100)}% do que recebeu`}>
-            <i style={{ width: `${(used * 100).toFixed(1)}%` }} />
-          </div>
-          <div className="k-m-foot">
-            <span>{month.income > 0 ? `Você gastou ${Math.round(rawUsed * 100)}% do que recebeu` : "Sem entradas neste mês"}</span>
-            <b>
-              {month.result < 0 ? "−" : "+"} <Money value={Math.abs(month.result)} />
-            </b>
-          </div>
-        </div>
-      </section>
-
-      {more && (
-      <section style={enter(4)}>
-        <div className="k-sec">
-          <h2>Seus gastos</h2>
-          <button type="button" className="k-lnk" onClick={() => openChat("Onde estou gastando mais?")}>
-            Perguntar à Kallan
-          </button>
-        </div>
-        {cats.length ? (
-          <div className="k-card">
-            <div className="k-donut-top">
-              <div className="k-donut">
-                <svg width="160" height="160" viewBox="0 0 160 160" role="group" aria-label="Gastos por categoria">
-                  <circle cx={80} cy={80} r={R} fill="none" style={{ stroke: "var(--surface-2)" }} strokeWidth={20} />
-                  {segments}
-                </svg>
-                <div className="k-donut-c">
-                  {selected ? (
-                    <>
-                      <small>{selected.name}</small>
-                      <b>{fmt(selected.total)}</b>
-                      <small>{formatPercent(selected.share)} das saídas</small>
-                    </>
-                  ) : (
-                    <>
-                      <small>Saídas do mês</small>
-                      <b>{fmt(month.expenses)}</b>
-                      <small>{cats.length} {cats.length === 1 ? "categoria" : "categorias"}</small>
-                    </>
-                  )}
-                </div>
-              </div>
-              <div className="k-donut-aside">
-                <small>Maior gasto</small>
-                <b>{biggest ? biggest.name : "—"}</b>
-                <small>{biggest ? `${formatPercent(biggest.share)} das saídas` : "Sem saídas ainda"}</small>
-              </div>
-            </div>
-            <div className="k-catrows">
-              {visibleCats.map((c) => {
-                const key = catKey(c);
-                return (
-                  <button key={key} type="button" className={cn("k-catrow", activeCat === key && "on")} onClick={() => setActiveCat(activeCat === key ? null : key)}>
-                    <CategoryIcon icon={c.icon} color={c.color} className="size-[42px] rounded-[14px]" />
-                    <span className="block min-w-0">
-                      <span className="k-cr-top">
-                        <span>{c.name}</span>
-                        <span className="tabular">{fmt(c.total)}</span>
-                      </span>
-                      <span className="k-bar block">
-                        <i style={{ width: `${(c.share * 100).toFixed(1)}%`, background: categoryColor(c.color) }} />
-                      </span>
-                    </span>
-                    <span className="k-cr-pct">{Math.round(c.share * 100)}%</span>
-                  </button>
-                );
-              })}
-              {cats.length > 4 && (
-                <button type="button" className="k-more" onClick={() => setAllCats(!allCats)}>
-                  {allCats ? "Mostrar menos" : `Ver todas as ${cats.length} categorias`}
-                </button>
-              )}
-            </div>
-          </div>
-        ) : (
-          <div className="k-card k-empty">
-            <b>Nenhuma despesa registrada neste mês.</b>
-            Registre suas saídas para ver para onde o dinheiro vai.
-          </div>
-        )}
-      </section>
-      )}
-
       <div style={enter(5)} className="k-cols">
         <section>
           <div className="k-sec">
@@ -502,7 +334,6 @@ export function Overview() {
           </div>
         </section>
 
-        {more && (
         <section>
           <div className="k-sec">
             <h2>Movimentações</h2>
@@ -537,10 +368,8 @@ export function Overview() {
             )}
           </div>
         </section>
-        )}
       </div>
 
-      {more && (
       <section style={enter(6)}>
         <div className="k-sec">
           <h2>Suas metas</h2>
@@ -571,11 +400,6 @@ export function Overview() {
           </Link>
         )}
       </section>
-      )}
-
-      <button type="button" className="k-more k-home-more" onClick={() => setMore(!more)}>
-        {more ? "Mostrar menos" : "Ver gastos, movimentações e metas"}
-      </button>
     </div>
   );
 }
