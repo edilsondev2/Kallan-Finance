@@ -12,7 +12,7 @@ import type { FinanceData, FinanceMode } from "@/modules/finance/types";
 export type Part = string | { b: string };
 export type MiniRow = { icon: string; color: string; label: string; value: string; sub?: string };
 export type ChartItem = { label: string; value: string; share: number; color: string; icon: string };
-export type Act = { label: string; ask?: string; to?: string };
+export type Act = { label: string; ask?: string; to?: string; search?: Record<string, string> };
 export type Block =
   | { kind: "p"; parts: Part[] }
   | { kind: "mini"; rows: MiniRow[] }

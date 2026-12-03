@@ -11,10 +11,10 @@ import { Money } from "@/components/kallan/money";
 import { InstitutionAvatar } from "@/components/kallan/institution-avatar";
 import { CategoryIcon, categoryColor } from "@/components/kallan/category-icon";
 import { TxLogo } from "@/components/kallan/tx-logo";
-import { formatBRL, formatDate, formatPercent, toNumber } from "@/lib/format";
+import { formatBRL, formatDate, formatPercent, parseLocalDate, toNumber } from "@/lib/format";
 import { useBudgets, useSetBudget } from "../budgets";
 import { useFinanceData } from "../queries";
-import { categoryBreakdown, financialPosition, monthKeyOf, monthSummary, prevMonth, relativeChange, type CategorySlice, type MonthKey } from "../calculations";
+import { categoryBreakdown, countsAsFlow, financialPosition, monthKeyOf, monthSummary, prevMonth, relativeChange, type CategorySlice, type MonthKey } from "../calculations";
 import type { FinanceData, Transaction } from "../types";
 import { FinanceEditor } from "./editor";
 import { Transactions, type TransactionFilters } from "./transactions";
@@ -108,7 +108,17 @@ function Donut({ slices, children }: { slices: CategorySlice[]; children: ReactN
 
 function CategoriesTab({ data, onOpenCategory }: { data: FinanceData; onOpenCategory: (id: string | null) => void }) {
   const now = useMemo(() => monthKeyOf(new Date()), []);
-  const [month, setMonth] = useState<MonthKey>(now);
+  // Months that actually have spending, newest first: the screen opens on the latest one instead of an empty current month.
+  const spendMonths = useMemo(() => {
+    const seen = new Map<string, MonthKey>();
+    for (const t of data.transactions) {
+      if (t.direction !== "out" || !countsAsFlow(t)) continue;
+      const k = monthKeyOf(parseLocalDate(t.occurred_on));
+      seen.set(`${k.year}-${k.month}`, k);
+    }
+    return [...seen.values()].sort((a, b) => b.year - a.year || b.month - a.month);
+  }, [data.transactions]);
+  const [month, setMonth] = useState<MonthKey>(() => (spendMonths.some((m) => sameMonth(m, now)) ? now : spendMonths[0] ?? now));
   const slices = useMemo(() => categoryBreakdown(data.transactions, data.categories, month), [data, month]);
   const total = slices.reduce((s, c) => s + c.total, 0);
   const prev = useMemo(() => monthSummary(data.transactions, prevMonth(month)).expenses, [data, month]);
@@ -165,7 +175,17 @@ function CategoriesTab({ data, onOpenCategory }: { data: FinanceData; onOpenCate
           })}
         </div>
       ) : (
-        <p className="k-sp-empty">Sem gastos em {monthName(month)}. Quando houver saídas, elas aparecem aqui por categoria.</p>
+        <p className="k-sp-empty">
+          Sem gastos em {monthName(month)}.{" "}
+          {spendMonths.length > 0 ? (
+            <>
+              Há gastos em:{" "}
+              {spendMonths.slice(0, 6).map((m) => (
+                <button key={`${m.year}-${m.month}`} type="button" className="k-cat-edit" onClick={() => setMonth(m)}>{monthName(m)}</button>
+              ))}
+            </>
+          ) : "Quando houver saídas, elas aparecem aqui por categoria."}
+        </p>
       )}
       <BudgetDialog slice={editing} current={editing?.categoryId ? limits[editing.categoryId] : undefined} onClose={() => setEditing(null)} />
     </>

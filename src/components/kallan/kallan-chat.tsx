@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { useUserId } from "@/modules/auth/auth-context";
 import { financeQueryOptions, selectFinanceData } from "@/modules/finance/queries";
 import { useHideValues, useMyProfile, useSettings } from "@/modules/settings/queries";
-import { buildReply, chartFor, SUGGESTIONS, type Block, type ChartItem, type MiniRow } from "@/modules/intelligence/chat-replies";
+import { buildReply, chartFor, SUGGESTIONS, type Act, type Block, type ChartItem, type MiniRow } from "@/modules/intelligence/chat-replies";
 import { firstName } from "@/lib/format";
 import { CategoryIcon, categoryColor } from "./category-icon";
 import { KallanOrb, type OrbState } from "./orb";
@@ -173,9 +173,32 @@ function speechText(blocks: Block[]): string {
   return t || "Pronto, deixei os detalhes na tela.";
 }
 
-/** Model text → blocks: paragraphs, with **bold** kept. */
-function textToBlocks(text: string): Block[] {
-  return text
+/** Screens the assistant may point to with [[ir:chave|Rótulo]]. Only these keys are honoured, so the model cannot send people elsewhere. */
+const APP_SCREENS: Record<string, { to: string; search?: Record<string, string> }> = {
+  inicio: { to: "/inicio" },
+  gastos: { to: "/movimentacoes", search: { tab: "categorias" } },
+  categorias: { to: "/movimentacoes", search: { tab: "categorias" } },
+  cartoes: { to: "/movimentacoes", search: { tab: "cartoes" } },
+  extrato: { to: "/movimentacoes", search: { tab: "extrato" } },
+  patrimonio: { to: "/carteira" },
+  metas: { to: "/metas" },
+  perfil: { to: "/perfil" },
+  conexoes: { to: "/open-finance" },
+  notificacoes: { to: "/notificacoes" },
+  diagnosticos: { to: "/inteligencia" },
+};
+
+/** Model text → blocks: paragraphs, with **bold** kept, plus shortcut buttons for any [[ir:chave|Rótulo]] tags. */
+function textToBlocks(raw: string): Block[] {
+  const acts: Act[] = [];
+  const text = raw.replace(/\[\[\s*ir\s*:\s*([a-z]+)\s*\|\s*([^\]]{1,40}?)\s*\]\]/gi, (_m, key: string, label: string) => {
+    const screen = APP_SCREENS[key.toLowerCase()];
+    if (screen && acts.length < 2 && !acts.some((a) => a.to === screen.to && JSON.stringify(a.search) === JSON.stringify(screen.search))) {
+      acts.push({ label: label.trim(), to: screen.to, ...(screen.search ? { search: screen.search } : {}) });
+    }
+    return "";
+  });
+  const paragraphs: Block[] = text
     .split(/\n+/)
     .map((l) => l.trim())
     .filter(Boolean)
@@ -183,6 +206,7 @@ function textToBlocks(text: string): Block[] {
       kind: "p" as const,
       parts: line.split(/(\*\*[^*]+\*\*)/).filter(Boolean).map((seg) => (seg.startsWith("**") && seg.endsWith("**") ? { b: seg.slice(2, -2) } : seg)),
     }));
+  return acts.length ? [...paragraphs, { kind: "acts", acts }] : paragraphs;
 }
 
 function Blocks({ blocks, onAsk, onNavigate, limit = Infinity }: { blocks: Block[]; onAsk: (q: string) => void; onNavigate: () => void; limit?: number }) {
@@ -228,7 +252,7 @@ function Blocks({ blocks, onAsk, onNavigate, limit = Infinity }: { blocks: Block
                   {a.label}
                 </button>
               ) : (
-                <Link key={a.label} to={a.to ?? "/inicio"} className="k-chip" onClick={onNavigate}>
+                <Link key={a.label} to={(a.to ?? "/inicio") as never} {...(a.search ? { search: a.search as never } : {})} className="k-chip" onClick={onNavigate}>
                   {a.label}
                 </Link>
               ),
