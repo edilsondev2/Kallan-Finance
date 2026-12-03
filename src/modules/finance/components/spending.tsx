@@ -14,18 +14,17 @@ import { TxLogo } from "@/components/kallan/tx-logo";
 import { formatBRL, formatDate, formatPercent, toNumber } from "@/lib/format";
 import { useBudgets, useSetBudget } from "../budgets";
 import { useFinanceData } from "../queries";
-import { categoryBreakdown, financialPosition, monthKeyOf, monthlySeries, monthSummary, prevMonth, relativeChange, type CategorySlice, type MonthKey } from "../calculations";
+import { categoryBreakdown, financialPosition, monthKeyOf, monthSummary, prevMonth, relativeChange, type CategorySlice, type MonthKey } from "../calculations";
 import type { FinanceData, Transaction } from "../types";
 import { FinanceEditor } from "./editor";
 import { Transactions, type TransactionFilters } from "./transactions";
 
-export type SpendingTab = "categorias" | "cartoes" | "estatisticas" | "extrato";
+export type SpendingTab = "categorias" | "cartoes" | "extrato";
 export type SpendingSearch = TransactionFilters & { tab?: SpendingTab | undefined };
 
 const TABS: { key: SpendingTab; label: string }[] = [
   { key: "categorias", label: "Categorias" },
   { key: "cartoes", label: "Cartões" },
-  { key: "estatisticas", label: "Estatísticas" },
   { key: "extrato", label: "Extrato" },
 ];
 
@@ -33,7 +32,7 @@ const monthName = (k: MonthKey) => new Date(k.year, k.month, 1).toLocaleDateStri
 const sameMonth = (a: MonthKey, b: MonthKey) => a.year === b.year && a.month === b.month;
 const nextMonth = (k: MonthKey): MonthKey => (k.month === 11 ? { year: k.year + 1, month: 0 } : { year: k.year, month: k.month + 1 });
 
-/** Spending area: Categories, Cards, Statistics and the full statement, in one place. */
+/** Spending area: Categories, Cards and the full statement, in one place. */
 export function Spending({ filters, onFilter }: { filters: SpendingSearch; onFilter: (patch: SpendingSearch) => void }) {
   const { data, mode } = useFinanceData();
   const tab: SpendingTab = filters.tab ?? "categorias";
@@ -61,7 +60,6 @@ export function Spending({ filters, onFilter }: { filters: SpendingSearch; onFil
       <div key={tab} className="k-sp-body">
         {tab === "categorias" && <CategoriesTab data={data} onOpenCategory={(id) => onFilter({ tab: "extrato", category: id ?? "none", type: "expense" })} />}
         {tab === "cartoes" && <CardsTab data={data} onAll={() => setTab("extrato")} />}
-        {tab === "estatisticas" && <StatsTab data={data} />}
         {tab === "extrato" && <Transactions filters={filters} onFilter={onFilter} embedded />}
       </div>
     </Page>
@@ -236,7 +234,7 @@ function CardsTab({ data, onAll }: { data: FinanceData; onAll: () => void }) {
   const [sel, setSel] = useState<string | null>(null);
   const card = sel ? data.cards.find((c) => c.id === sel) ?? null : null;
   const sorted = useMemo(() => [...data.transactions].sort((a, b) => (a.occurred_on < b.occurred_on ? 1 : -1)), [data.transactions]);
-  const recent = useMemo(() => (card ? sorted.filter((t) => t.card_id === card.id) : sorted).slice(0, 8), [sorted, card]);
+  const recent = useMemo(() => sorted.filter((t) => (card ? t.card_id === card.id : t.card_id != null)).slice(0, 8), [sorted, card]);
   const openInvoice = card ? data.invoices.filter((i) => i.card_id === card.id && i.status !== "paid").sort((a, b) => ((a.due_date ?? "") < (b.due_date ?? "") ? 1 : -1))[0] : undefined;
   const used = card && card.credit_limit != null && card.available_limit != null ? Math.max(0, toNumber(card.credit_limit) - toNumber(card.available_limit)) : null;
   return (
@@ -277,53 +275,10 @@ function CardsTab({ data, onAll }: { data: FinanceData; onAll: () => void }) {
       )}
 
       <div className="k-sp-sec">
-        <h2>{card ? `Compras em ${card.institution_name ?? card.name}` : "Transações recentes"}</h2>
+        <h2>{card ? `Compras em ${card.institution_name ?? card.name}` : "Compras no cartão"}</h2>
         <button type="button" onClick={onAll}>Ver todas</button>
       </div>
-      {recent.length ? <div className="k-rec">{recent.map((tx) => <RecentRow key={tx.id} tx={tx} />)}</div> : <p className="k-sp-empty">{card ? "Ainda não há compras registradas neste cartão." : "Ainda não há movimentações."}</p>}
-    </>
-  );
-}
-
-/* ---------- Estatísticas: últimos 6 meses ---------- */
-
-function StatsTab({ data }: { data: FinanceData }) {
-  const ref = useMemo(() => monthKeyOf(new Date()), []);
-  const series = useMemo(() => monthlySeries(data.transactions, ref, 6), [data, ref]);
-  const max = Math.max(1, ...series.flatMap((m) => [m.income, m.expenses]));
-  const cur = series[series.length - 1];
-  const prev = series[series.length - 2];
-  const change = cur && prev ? relativeChange(cur.expenses, prev.expenses) : null;
-  const avg = series.length ? series.reduce((s, m) => s + m.expenses, 0) / series.length : 0;
-  return (
-    <>
-      <div className="k-stat-top">
-        <div>
-          <small>Gastos neste mês</small>
-          <Money value={cur?.expenses ?? 0} className="k-stat-big" />
-        </div>
-        <div>
-          <small>Média dos últimos 6 meses</small>
-          <Money value={avg} className="k-stat-mid" />
-        </div>
-      </div>
-      {change !== null && (
-        <p className="k-stat-note">
-          {change > 0.02 ? `Você gastou ${formatPercent(change)} a mais que no mês passado.` : change < -0.02 ? `Você gastou ${formatPercent(Math.abs(change))} a menos que no mês passado.` : "Seus gastos estão estáveis em relação ao mês passado."}
-        </p>
-      )}
-      <div className="k-bars" role="img" aria-label="Entradas e saídas dos últimos 6 meses">
-        {series.map((m, i) => (
-          <div key={`${m.label}-${i}`} className="k-bars-col">
-            <div className="k-bars-pair">
-              <i className="in" style={{ height: `${Math.max(3, (toNumber(m.income) / max) * 100)}%` }} />
-              <i className="out" style={{ height: `${Math.max(3, (toNumber(m.expenses) / max) * 100)}%` }} />
-            </div>
-            <span>{m.label}</span>
-          </div>
-        ))}
-      </div>
-      <div className="k-bars-legend"><span><i className="in" /> Entradas</span><span><i className="out" /> Saídas</span></div>
+      {recent.length ? <div className="k-rec">{recent.map((tx) => <RecentRow key={tx.id} tx={tx} />)}</div> : <p className="k-sp-empty">{card ? "Ainda não há compras registradas neste cartão." : "Ainda não há compras no cartão. O extrato completo fica na aba Extrato."}</p>}
     </>
   );
 }
