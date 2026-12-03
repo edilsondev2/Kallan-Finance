@@ -46,7 +46,7 @@ function BigValue({ value, hidden }: { value: number; hidden: boolean }) {
   }
   const [int = "0", dec = "00"] = Math.abs(shown).toFixed(2).split(".");
   return (
-    <div className="k-hx-val" aria-label={formatBRL(value)}>
+    <div className="k-hx-val" aria-label={hidden ? "Valor oculto" : formatBRL(value)}>
       {value < 0 ? "−" : ""}
       <small>R$</small>
       {Number(int).toLocaleString("pt-BR")}
