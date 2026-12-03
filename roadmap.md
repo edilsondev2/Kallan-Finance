@@ -19,3 +19,4 @@
 - [x] Revisão das fotos pela referência — cenas de compras, floricultura e café com luz natural; removido o filtro violeta, preservados os textos e a abertura com o K.
 - [x] Ajuste solicitado — substituída a mulher no café por um homem, mantendo a cena natural.
 - [x] Verificar por que as instituições da Malvo não carregam
+- [ ] Ícone do app — usar a logo KF enviada pelo usuário como ícone do app instalável (PWA), em fundo preto.
