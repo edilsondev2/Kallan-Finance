@@ -1,14 +1,18 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronLeft, ChevronRight, CreditCard, Plus } from "lucide-react";
+import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronLeft, ChevronRight, CreditCard, Pencil, Plus } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { Page, PageHeader } from "@/components/kallan/page";
 import { DemoBadge } from "@/components/kallan/badges";
 import { Money } from "@/components/kallan/money";
 import { InstitutionAvatar } from "@/components/kallan/institution-avatar";
 import { CategoryIcon, categoryColor } from "@/components/kallan/category-icon";
 import { TxLogo } from "@/components/kallan/tx-logo";
-import { formatDate, formatPercent, toNumber } from "@/lib/format";
+import { formatBRL, formatDate, formatPercent, toNumber } from "@/lib/format";
+import { useBudgets, useSetBudget } from "../budgets";
 import { useFinanceData } from "../queries";
 import { categoryBreakdown, financialPosition, monthKeyOf, monthlySeries, monthSummary, prevMonth, relativeChange, type CategorySlice, type MonthKey } from "../calculations";
 import type { FinanceData, Transaction } from "../types";
@@ -111,6 +115,10 @@ function CategoriesTab({ data, onOpenCategory }: { data: FinanceData; onOpenCate
   const total = slices.reduce((s, c) => s + c.total, 0);
   const prev = useMemo(() => monthSummary(data.transactions, prevMonth(month)).expenses, [data, month]);
   const change = relativeChange(total, prev);
+  const budgets = useBudgets();
+  const limits = budgets.data?.byCategory ?? {};
+  const canBudget = budgets.data?.available === true;
+  const [editing, setEditing] = useState<CategorySlice | null>(null);
   return (
     <>
       <Donut slices={slices}>
@@ -127,21 +135,77 @@ function CategoriesTab({ data, onOpenCategory }: { data: FinanceData; onOpenCate
 
       {slices.length ? (
         <div className="k-cat-list">
-          <div className="k-cat-head"><span>Categorias</span><span>Gasto</span><span>% do mês</span></div>
-          {slices.map((c) => (
-            <button key={c.categoryId ?? "none"} type="button" className="k-cat-row" onClick={() => onOpenCategory(c.categoryId)}>
-              <CategoryIcon icon={c.icon} color={c.color} className="size-11 rounded-2xl" />
-              <span className="k-cat-name"><b>{c.name}</b><small>{c.count} {c.count === 1 ? "movimentação" : "movimentações"}</small></span>
-              <Money value={c.total} className="k-cat-v" />
-              <span className="k-cat-p" style={{ color: categoryColor(c.color) }}>{Math.round(c.share * 100)}%</span>
-              <ChevronRight className="k-cat-go" />
-            </button>
-          ))}
+          <div className="k-cat-head"><span>Categorias</span><span>Gasto</span><span /></div>
+          {slices.map((c) => {
+            const limit = c.categoryId ? limits[c.categoryId] : undefined;
+            const used = limit ? c.total / limit : null;
+            return (
+              <div key={c.categoryId ?? "none"} className="k-cat-wrap">
+                <button type="button" className="k-cat-row" onClick={() => onOpenCategory(c.categoryId)}>
+                  <CategoryIcon icon={c.icon} color={c.color} className="size-11 rounded-2xl" />
+                  <span className="k-cat-name"><b>{c.name}</b><small>{c.count} {c.count === 1 ? "movimentação" : "movimentações"} · {Math.round(c.share * 100)}% do mês</small></span>
+                  <Money value={c.total} className="k-cat-v" />
+                  <ChevronRight className="k-cat-go" />
+                </button>
+                {canBudget && c.categoryId && (
+                  <div className="k-cat-budget">
+                    {limit && used !== null ? (
+                      <>
+                        <div className="k-cat-meter" role="img" aria-label={`${Math.round(used * 100)}% do limite usado`}>
+                          <i className={used >= 1 ? "over" : used >= 0.8 ? "warn" : ""} style={{ width: `${Math.min(100, used * 100)}%` }} />
+                        </div>
+                        <span>{used >= 1 ? `Passou ${formatBRL(c.total - limit)} do limite de ${formatBRL(limit)}` : `${formatBRL(limit - c.total)} restantes de ${formatBRL(limit)}`}</span>
+                      </>
+                    ) : (
+                      <span>Sem limite definido</span>
+                    )}
+                    <button type="button" className="k-cat-edit" onClick={() => setEditing(c)}><Pencil /> {limit ? "Editar" : "Definir limite"}</button>
+                  </div>
+                )}
+              </div>
+            );
+          })}
         </div>
       ) : (
         <p className="k-sp-empty">Sem gastos em {monthName(month)}. Quando houver saídas, elas aparecem aqui por categoria.</p>
       )}
+      <BudgetDialog slice={editing} current={editing?.categoryId ? limits[editing.categoryId] : undefined} onClose={() => setEditing(null)} />
     </>
+  );
+}
+
+function BudgetDialog({ slice, current, onClose }: { slice: CategorySlice | null; current: number | undefined; onClose: () => void }) {
+  const set = useSetBudget();
+  const [value, setValue] = useState("");
+  const open = slice !== null;
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    if (!slice?.categoryId) return;
+    const raw = value.trim();
+    const n = raw === "" ? null : Number(raw.replace(/\./g, "").replace(",", "."));
+    if (n !== null && (!Number.isFinite(n) || n <= 0 || n > 10_000_000)) {
+      toast.error("Informe um valor maior que zero.");
+      return;
+    }
+    try {
+      await set.mutateAsync({ categoryId: slice.categoryId, limit: n });
+      toast.success(n === null ? "Limite removido." : "Limite salvo.");
+      onClose();
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Não foi possível salvar.");
+    }
+  }
+  return (
+    <Dialog open={open} onOpenChange={(o) => { if (!o) onClose(); else setValue(current ? String(current).replace(".", ",") : ""); }}>
+      <DialogContent className="w-[calc(100%-2rem)] rounded-2xl" onOpenAutoFocus={() => setValue(current ? String(current).replace(".", ",") : "")}>
+        <DialogTitle>Limite mensal: {slice?.name}</DialogTitle>
+        <DialogDescription>Quanto você quer gastar, no máximo, nessa categoria por mês. Deixe vazio para remover.</DialogDescription>
+        <form onSubmit={(e) => void submit(e)} className="grid gap-4">
+          <Input inputMode="decimal" placeholder="Ex.: 500,00" aria-label="Limite mensal em reais" value={value} onChange={(e) => setValue(e.target.value)} />
+          <Button type="submit" disabled={set.isPending}>Salvar limite</Button>
+        </form>
+      </DialogContent>
+    </Dialog>
   );
 }
 
@@ -169,7 +233,12 @@ function RecentRow({ tx }: { tx: Transaction }) {
 function CardsTab({ data, onAll }: { data: FinanceData; onAll: () => void }) {
   const p = financialPosition(data.accounts, data.investments, data.invoices, data.cards);
   const cards = data.cards.slice(0, 3);
-  const recent = [...data.transactions].sort((a, b) => (a.occurred_on < b.occurred_on ? 1 : -1)).slice(0, 6);
+  const [sel, setSel] = useState<string | null>(null);
+  const card = sel ? data.cards.find((c) => c.id === sel) ?? null : null;
+  const sorted = useMemo(() => [...data.transactions].sort((a, b) => (a.occurred_on < b.occurred_on ? 1 : -1)), [data.transactions]);
+  const recent = useMemo(() => (card ? sorted.filter((t) => t.card_id === card.id) : sorted).slice(0, 8), [sorted, card]);
+  const openInvoice = card ? data.invoices.filter((i) => i.card_id === card.id && i.status !== "paid").sort((a, b) => ((a.due_date ?? "") < (b.due_date ?? "") ? 1 : -1))[0] : undefined;
+  const used = card && card.credit_limit != null && card.available_limit != null ? Math.max(0, toNumber(card.credit_limit) - toNumber(card.available_limit)) : null;
   return (
     <>
       <Link to="/carteira" className="k-wallet" aria-label="Ver cartões e faturas">
@@ -189,11 +258,29 @@ function CardsTab({ data, onAll }: { data: FinanceData; onAll: () => void }) {
         </div>
       </Link>
 
+      {data.cards.length > 0 && (
+        <div className="k-card-chips" role="tablist" aria-label="Filtrar por cartão">
+          <button type="button" role="tab" aria-selected={sel === null} className={sel === null ? "on" : ""} onClick={() => setSel(null)}>Todos</button>
+          {data.cards.map((c) => (
+            <button key={c.id} type="button" role="tab" aria-selected={sel === c.id} className={sel === c.id ? "on" : ""} onClick={() => setSel(c.id)}>
+              {c.institution_name ?? c.name}{c.last_four ? ` ••${c.last_four}` : ""}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {card && (
+        <div className="k-card-sum">
+          <div><small>Fatura em aberto</small>{openInvoice ? <Money value={openInvoice.amount} /> : <b>Sem fatura em aberto</b>}{openInvoice?.due_date && <em>vence {formatDate(openInvoice.due_date, { day: "2-digit", month: "short" })}</em>}</div>
+          <div><small>Limite usado</small>{used !== null ? <Money value={used} /> : <b>—</b>}{card.credit_limit != null && <em>de {formatBRL(card.credit_limit)}</em>}</div>
+        </div>
+      )}
+
       <div className="k-sp-sec">
-        <h2>Transações recentes</h2>
+        <h2>{card ? `Compras em ${card.institution_name ?? card.name}` : "Transações recentes"}</h2>
         <button type="button" onClick={onAll}>Ver todas</button>
       </div>
-      {recent.length ? <div className="k-rec">{recent.map((tx) => <RecentRow key={tx.id} tx={tx} />)}</div> : <p className="k-sp-empty">Ainda não há movimentações.</p>}
+      {recent.length ? <div className="k-rec">{recent.map((tx) => <RecentRow key={tx.id} tx={tx} />)}</div> : <p className="k-sp-empty">{card ? "Ainda não há compras registradas neste cartão." : "Ainda não há movimentações."}</p>}
     </>
   );
 }
