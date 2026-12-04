@@ -1,6 +1,6 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
-import { CategoryIcon } from "@/components/kallan/category-icon";
+import { CategoryIcon, categoryColor } from "@/components/kallan/category-icon";
 import type { Category } from "../types";
 
 type Initial = Record<string, unknown>;
@@ -19,6 +19,11 @@ export function QuickTxFields({ initial, categories, today }: { initial: Initial
   const [cat, setCat] = useState(str(initial["category_id"]));
   const [date, setDate] = useState(str(initial["occurred_on"], today));
   const [more, setMore] = useState(Boolean(initial["notes"]));
+  const initialCents = initial["amount"] !== undefined ? String(Math.round(Number(initial["amount"]) * 100)) : "";
+  const [digits, setDigits] = useState(/^\d+$/.test(initialCents) && initialCents !== "0" ? initialCents : "");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const cents = Number(digits || "0");
+  const shown = (cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const options = useMemo(() => categories.filter((c) => c.kind === kind), [categories, kind]);
   const type = simple ? kind : startType;
   const direction = simple ? (kind === "income" ? "in" : "out") : str(initial["direction"], "out");
@@ -37,16 +42,19 @@ export function QuickTxFields({ initial, categories, today }: { initial: Initial
       <input type="hidden" name="category_id" value={cat} />
       <input type="hidden" name="institution_name" value={str(initial["institution_name"])} />
       <input type="hidden" name="occurred_on" value={date} />
-      <label className="k-qa-amount">
-        <span>R$</span>
-        <input name="amount" inputMode="decimal" autoComplete="off" placeholder="0,00" required defaultValue={initial["amount"] !== undefined ? str(initial["amount"]).replace(".", ",") : ""} aria-label="Valor" autoFocus />
-      </label>
+      <input type="hidden" name="amount" value={(cents / 100).toFixed(2)} />
+      <div className={cn("k-qa-amount", kind === "income" ? "in" : "out", cents === 0 && "empty")} onClick={() => inputRef.current?.focus()}>
+        <span className="k-qa-cur">R$</span>
+        <span key={digits.length} className="k-qa-num" aria-hidden="true">{shown}</span>
+        <i className="k-qa-caret" aria-hidden="true" />
+        <input ref={inputRef} className="k-qa-hid" inputMode="numeric" pattern="[0-9]*" autoComplete="off" aria-label="Valor em reais" autoFocus required value={digits} onChange={(e) => setDigits(e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 11))} />
+      </div>
       <input className="k-qa-desc" name="description" placeholder={picked ? `Descrição (opcional) — ${picked.name}` : "Descrição (opcional)"} defaultValue={str(initial["description"])} maxLength={140} aria-label="Descrição" />
       {options.length > 0 && (
         <div className="k-qa-cats" role="group" aria-label="Categoria">
-          {options.map((c) => (
-            <button key={c.id} type="button" aria-pressed={cat === c.id} className={cn("k-qa-cat", cat === c.id && "on")} onClick={() => setCat(cat === c.id ? "" : c.id)}>
-              <CategoryIcon icon={c.icon} color={c.color} className="size-11 rounded-2xl" />
+          {options.map((c, idx) => (
+            <button key={c.id} type="button" aria-pressed={cat === c.id} style={{ "--cc": categoryColor(c.color), "--i": idx } as CSSProperties} className={cn("k-qa-cat", cat === c.id && "on")} onClick={() => setCat(cat === c.id ? "" : c.id)}>
+              <CategoryIcon icon={c.icon} color={c.color} className="k-qa-ico" />
               <span>{c.name}</span>
             </button>
           ))}
