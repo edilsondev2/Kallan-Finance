@@ -26,6 +26,7 @@ import { Route as AuthenticatedAppNegociosRouteImport } from './routes/_authenti
 import { Route as AuthenticatedAppNotificacoesRouteImport } from './routes/_authenticated/_app/notificacoes'
 import { Route as AuthenticatedAppOpenFinanceRouteImport } from './routes/_authenticated/_app/open-finance'
 import { Route as AuthenticatedAppPerfilRouteImport } from './routes/_authenticated/_app/perfil'
+import { Route as ApiPublicHooksBillingRouteImport } from './routes/api/public/hooks/billing'
 import { Route as ApiPublicHooksSyncOpenFinanceRouteImport } from './routes/api/public/hooks/sync-open-finance'
 
 const IndexRoute = IndexRouteImport.update({
@@ -119,6 +120,11 @@ const AuthenticatedAppPerfilRoute = AuthenticatedAppPerfilRouteImport.update({
   path: '/perfil',
   getParentRoute: () => AuthenticatedAppRouteRoute,
 } as any)
+const ApiPublicHooksBillingRoute = ApiPublicHooksBillingRouteImport.update({
+  id: '/api/public/hooks/billing',
+  path: '/api/public/hooks/billing',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiPublicHooksSyncOpenFinanceRoute =
   ApiPublicHooksSyncOpenFinanceRouteImport.update({
     id: '/api/public/hooks/sync-open-finance',
@@ -142,6 +148,7 @@ export interface FileRoutesByFullPath {
   '/notificacoes': typeof AuthenticatedAppNotificacoesRoute
   '/open-finance': typeof AuthenticatedAppOpenFinanceRoute
   '/perfil': typeof AuthenticatedAppPerfilRoute
+  '/api/public/hooks/billing': typeof ApiPublicHooksBillingRoute
   '/api/public/hooks/sync-open-finance': typeof ApiPublicHooksSyncOpenFinanceRoute
 }
 export interface FileRoutesByTo {
@@ -160,6 +167,7 @@ export interface FileRoutesByTo {
   '/notificacoes': typeof AuthenticatedAppNotificacoesRoute
   '/open-finance': typeof AuthenticatedAppOpenFinanceRoute
   '/perfil': typeof AuthenticatedAppPerfilRoute
+  '/api/public/hooks/billing': typeof ApiPublicHooksBillingRoute
   '/api/public/hooks/sync-open-finance': typeof ApiPublicHooksSyncOpenFinanceRoute
 }
 export interface FileRoutesById {
@@ -181,6 +189,7 @@ export interface FileRoutesById {
   '/_authenticated/_app/notificacoes': typeof AuthenticatedAppNotificacoesRoute
   '/_authenticated/_app/open-finance': typeof AuthenticatedAppOpenFinanceRoute
   '/_authenticated/_app/perfil': typeof AuthenticatedAppPerfilRoute
+  '/api/public/hooks/billing': typeof ApiPublicHooksBillingRoute
   '/api/public/hooks/sync-open-finance': typeof ApiPublicHooksSyncOpenFinanceRoute
 }
 export interface FileRouteTypes {
@@ -201,6 +210,7 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/open-finance'
     | '/perfil'
+    | '/api/public/hooks/billing'
     | '/api/public/hooks/sync-open-finance'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -219,6 +229,7 @@ export interface FileRouteTypes {
     | '/notificacoes'
     | '/open-finance'
     | '/perfil'
+    | '/api/public/hooks/billing'
     | '/api/public/hooks/sync-open-finance'
   id:
     | '__root__'
@@ -239,6 +250,7 @@ export interface FileRouteTypes {
     | '/_authenticated/_app/notificacoes'
     | '/_authenticated/_app/open-finance'
     | '/_authenticated/_app/perfil'
+    | '/api/public/hooks/billing'
     | '/api/public/hooks/sync-open-finance'
   fileRoutesById: FileRoutesById
 }
@@ -247,6 +259,7 @@ export interface RootRouteChildren {
   AuthenticatedRouteRoute: typeof AuthenticatedRouteRouteWithChildren
   AuthRoute: typeof AuthRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  ApiPublicHooksBillingRoute: typeof ApiPublicHooksBillingRoute
   ApiPublicHooksSyncOpenFinanceRoute: typeof ApiPublicHooksSyncOpenFinanceRoute
 }
 
@@ -371,6 +384,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppPerfilRouteImport
       parentRoute: typeof AuthenticatedAppRouteRoute
     }
+    '/api/public/hooks/billing': {
+      id: '/api/public/hooks/billing'
+      path: '/api/public/hooks/billing'
+      fullPath: '/api/public/hooks/billing'
+      preLoaderRoute: typeof ApiPublicHooksBillingRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/hooks/sync-open-finance': {
       id: '/api/public/hooks/sync-open-finance'
       path: '/api/public/hooks/sync-open-finance'
@@ -432,6 +452,7 @@ const rootRouteChildren: RootRouteChildren = {
   AuthenticatedRouteRoute: AuthenticatedRouteRouteWithChildren,
   AuthRoute: AuthRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  ApiPublicHooksBillingRoute: ApiPublicHooksBillingRoute,
   ApiPublicHooksSyncOpenFinanceRoute: ApiPublicHooksSyncOpenFinanceRoute,
 }
 export const routeTree = rootRouteImport
