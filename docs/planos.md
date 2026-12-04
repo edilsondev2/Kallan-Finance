@@ -4,7 +4,7 @@
 |---|---|---|---|
 | Preço | R$ 0 | R$ 49,90/mês | R$ 99,90/mês |
 | Respostas de IA/mês | 5 | 30 | 100 |
-| Open Finance | completo, sem limite de instituições (todos os planos) | | |
+| Open Finance | completo em todos os planos; **por enquanto, limite temporário de 3 instituições ativas por conta** (decisão do dono na fase de testes, não é regra de plano; está em `src/modules/open-finance/limits.ts`) | | |
 
 ## Onde está cada regra
 - Regras puras (planos, limites, ciclo, cota): `src/modules/plans/plans.ts` (testadas em `src/test/plans.test.ts`).

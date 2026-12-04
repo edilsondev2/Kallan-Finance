@@ -13,6 +13,7 @@ import { createConnectToken, listOpenFinanceInstitutions, openFinanceDiagnostics
 import { formatCpf, isValidCpf, maskCpf } from "./calculations";
 import { openMalvoWidget } from "./widget";
 import { connectionsOptions } from "./queries";
+import { ACTIVE_CONNECTION_STATUSES, MAX_CONNECTIONS } from "./limits";
 import { InstitutionAvatar } from "@/components/kallan/institution-avatar";
 
 type Step = "bank" | "review" | "authorizing" | "verifying" | "done" | "failed";
@@ -53,6 +54,7 @@ export function ConnectFlow({ onClose }: { onClose: () => void }) {
   const cpfOk = isValidCpf(cpf);
 
   const mine = useQuery({ ...connectionsOptions(userId ?? ""), enabled: !!userId });
+  const usedSlots = (mine.data ?? []).filter((c) => c.provider === "malvo" && (ACTIVE_CONNECTION_STATUSES as readonly string[]).includes(c.status)).length;
   const institutions = useQuery({ queryKey: ["of-institutions", userId], queryFn: () => listFn(), staleTime: 5 * 60_000 });
   const all = institutions.data ?? [];
   const noneListed = institutions.isSuccess && all.length === 0;
@@ -157,7 +159,8 @@ export function ConnectFlow({ onClose }: { onClose: () => void }) {
 
         <h1 className="k-cn-title k-up">Selecione sua instituição</h1>
         <p className="k-cn-sub k-up" style={{ "--n": 1 } as CSSProperties}>
-          Escolha onde você é cliente. A autorização acontece no canal oficial da instituição, somente para leitura.
+          Escolha onde você é cliente. A autorização acontece no canal oficial da instituição, somente para leitura.{" "}
+          <b>{usedSlots} de {MAX_CONNECTIONS} instituições conectadas</b> nesta fase de testes.
         </p>
 
         <div className="k-cn-searchrow k-up" style={{ "--n": 2 } as CSSProperties}>
