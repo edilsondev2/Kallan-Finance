@@ -5,8 +5,8 @@ import { ArrowDownRight, ArrowUpRight, Bell, ChevronRight, Eye, EyeOff, Landmark
 import { Page } from "@/components/kallan/page";
 import { Money } from "@/components/kallan/money";
 import { DemoBadge } from "@/components/kallan/badges";
-import { CategoryIcon, categoryColor } from "@/components/kallan/category-icon";
-import { Ring as ProgressRing, SpendLine, spentSoFar } from "./charts";
+import { CategoryIcon } from "@/components/kallan/category-icon";
+import { SpendLine, spentSoFar } from "./charts";
 import { ErrorState, LoadingCards } from "@/components/kallan/states";
 import { UserAvatar } from "@/components/kallan/user-avatar";
 import { useUnreadCount } from "@/components/kallan/app-shell";
@@ -20,7 +20,6 @@ import { useFinanceData } from "../queries";
 import type { FinanceData, Transaction } from "../types";
 import {
   cashVariation,
-  categoryBreakdown,
   dataQuality,
   financialPosition,
   generateInsights,
@@ -146,7 +145,6 @@ export function Overview() {
       now, ref, recent,
       position: financialPosition(data.accounts, data.investments, data.invoices, data.cards),
       month: monthSummary(data.transactions, ref),
-      cats: categoryBreakdown(data.transactions, data.categories, ref),
       insights: generateInsights(data, ref),
       quality: dataQuality(data),
       variation: cashVariation(data.snapshots, data.accounts, 30, now),
@@ -158,7 +156,7 @@ export function Overview() {
   if (isError) return <Page><ErrorState onRetry={refetch} /></Page>;
   if (isLoading || !data || !derived) return <Page><LoadingCards /></Page>;
 
-  const { now, ref, recent, position, month, cats, insights, quality, variation, bills, spent } = derived;
+  const { now, ref, recent, position, month, insights, quality, variation, bills, spent } = derived;
   const goals = data.goals.filter((g) => g.status === "active");
   const catById = new Map(data.categories.map((c) => [c.id, c]));
 
@@ -262,17 +260,7 @@ export function Overview() {
         <SpendLine transactions={data.transactions} now={now} />
         <div className="k-spl-days"><span>1</span><span>{Math.ceil(spent.days / 2)}</span><span>{spent.days}</span></div>
         <div className="k-spl-legend"><span><i className="cur" /> Este mês</span><span><i className="prev" /> Mês passado</span></div>
-        {cats.length > 0 && (
-          <div className="k-rings">
-            {cats.slice(0, 5).map((c) => (
-              <div key={c.categoryId ?? "none"} className="k-rings-i">
-                <ProgressRing share={c.share} color={categoryColor(c.color)}><CategoryIcon icon={c.icon} color={c.color} className="size-[46px] rounded-full" /></ProgressRing>
-                <b>{c.name}</b>
-                <Money value={c.total} />
-              </div>
-            ))}
-          </div>
-        )}
+        <Link to="/movimentacoes" search={{ tab: "categorias" }} className="k-spend-link">Ver gastos por categoria <ChevronRight /></Link>
       </section>
 
       <div style={enter(2)}>
