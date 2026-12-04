@@ -21,10 +21,27 @@ export type SavedMessage = { role: 'user' | 'assistant'; content: string };
 export const askKallan = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => askSchema.parse(d))
-  .handler(async ({ data, context }): Promise<{ text: string; conversationId: string | null }> => {
+  .handler(async ({ data, context }): Promise<{ text: string; conversationId: string | null; remaining: number; limit: number }> => {
     const rl = (await import('@/lib/rate-limit.server')).rateLimit;
     rl(`askKallan:${context.userId}`, 20, 60000);
     rl(`askKallanDay:${context.userId}`, 300, 86400000);
+    // Plan limit, enforced here (never in the browser). The answer is reserved before the call, counted only if it is delivered,
+    // and the reservation is released on any error, so failures and history views never consume.
+    const plans = await import('@/modules/plans/plans.server');
+    const { withAiQuota } = await import('@/modules/plans/plans');
+    const ent = await plans.getEntitlements(context.userId);
+    const out = await withAiQuota(
+      ent,
+      { reserve: () => plans.reserveAiAnswer(context.userId, ent), complete: plans.completeAiAnswer, release: plans.releaseAiAnswer },
+      () => answer(data, context, ent.aiLimit - ent.aiUsed - 1),
+    );
+    return { ...out, limit: ent.aiLimit };
+  });
+
+type AskCtx = { supabase: import('@supabase/supabase-js').SupabaseClient<import('@/integrations/supabase/types').Database>; userId: string };
+
+async function answer(data: z.infer<typeof askSchema>, context: AskCtx, remaining: number): Promise<{ text: string; conversationId: string | null; remaining: number }> {
+  {
     const ai = await import('./ai.server');
     const { estimateCost, usdBrlRate, PRICE_SOURCE } = await import('./ai-cost');
     const finance = await ai.loadFinanceForAI(context.supabase);
@@ -82,8 +99,9 @@ export const askKallan = createServerFn({ method: 'POST' })
       console.error('[ai-history] not saved', e instanceof Error ? e.message : e);
       conversationId = data.conversationId ?? null;
     }
-    return { text, conversationId };
-  });
+    return { text, conversationId, remaining: Math.max(0, remaining) };
+  }
+}
 
 /** The user's most recent saved conversations (RLS limits this to their own). */
 export const listConversations = createServerFn({ method: 'POST' })

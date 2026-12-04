@@ -350,12 +350,14 @@ function ChatOverlay({ messages, setMessages, convId, setConvId, nextId, origin,
           const r = await askKallan({ data: { messages: history, name, hidden, ...(convIdRef.current ? { conversationId: convIdRef.current } : {}) } });
           if (r.conversationId && r.conversationId !== convIdRef.current) setConvId(r.conversationId);
           void qc.invalidateQueries({ queryKey: ["ai-conversations", userId] });
+          void qc.invalidateQueries({ queryKey: ["my-plan", userId] });
           blocks = textToBlocks(r.text);
           if (!blocks.length) throw new Error("empty");
           const chart = chartFor(q, { data: resolved?.data ?? null, mode: resolved?.mode ?? "empty", now: new Date(), hidden });
           if (chart) blocks = [...blocks, chart];
         } catch (e) {
-          if (e instanceof Error && /OpenAI|configurada/.test(e.message)) toast(`${e.message} Respondendo só com os números do app.`);
+          if (e instanceof Error && e.message.startsWith("LIMITE_IA:")) toast(`${e.message.slice(10).trim()} Respondendo só com os números do app.`);
+          else if (e instanceof Error && /OpenAI|configurada/.test(e.message)) toast(`${e.message} Respondendo só com os números do app.`);
           // No key yet, no network or a limit: the local, number-only answer keeps the conversation going.
           blocks = buildReply(q, { data: resolved?.data ?? null, mode: resolved?.mode ?? "empty", now: new Date(), hidden, name, failed: finance.isError });
         }
