@@ -89,7 +89,7 @@ export async function applyBillingEvent(ev: BillingEvent, now = new Date()): Pro
     if (seen.error.code === '23505') return 'duplicate';
     throw new Error('Não foi possível registrar o evento de cobrança.');
   }
-  const row = paid
+  const row: Record<string, unknown> = paid
     ? { user_id: ev.userId, plan: ev.plan as PlanId, status: 'active', current_period_start: ev.periodStart ?? null, current_period_end: ev.periodEnd ?? null, provider: ev.provider, provider_ref: ev.providerRef ?? null }
     : { user_id: ev.userId, status: ev.type === 'subscription.canceled' ? 'canceled' : 'past_due', provider: ev.provider, ...(ev.providerRef ? { provider_ref: ev.providerRef } : {}) };
   const { error } = await db.from('subscriptions').upsert(row, { onConflict: 'user_id' });

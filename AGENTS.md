@@ -61,3 +61,4 @@ use the editor.
 
 - Public entry and session-return cover share WelcomeCarousel; entering dismisses the cover for that browser session. Why: consistent returning-client presentation without interrupting internal navigation.
 - WelcomeCarousel and AuthStage source their images from welcomePhotos. Why: the entry and sign-in screens retain one consistent photographic collection.
+- Plan photography is selected by plan ID in the subscription presentation; prices and entitlements remain in the pure plans module. Why: visual updates must not change subscription rules.
