@@ -157,7 +157,7 @@
   --hero-a: #0a0a0b;
   --hero-b: #1e1e22;
   --hero-glow: #9a72f2;
-  --plans-photo-shade: linear-gradient(180deg, transparent 35%, rgba(5, 5, 6, 0.2) 55%, rgba(5, 5, 6, 0.88) 100%);
+  --plans-photo-shade: linear-gradient(180deg, rgba(5, 5, 6, 0.6) 0%, rgba(5, 5, 6, 0.12) 28%, transparent 42%, rgba(5, 5, 6, 0.2) 65%, rgba(5, 5, 6, 0.88) 100%);
 }
 
 /* ---------- DARK (automatic) ---------- */

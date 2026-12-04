@@ -68,16 +68,16 @@ function PlansScreen({ onClose }: { onClose: () => void }) {
   const ratio = ent && ent.aiLimit ? Math.min(1, ent.aiUsed / ent.aiLimit) : 0;
   return (
     <div ref={dialogRef} role="dialog" aria-modal="true" aria-labelledby="plans-title" className="k-dark fixed inset-0 z-[80] overflow-y-auto bg-background text-foreground">
-      <div className="mx-auto max-w-5xl pb-8 pt-[env(safe-area-inset-top)]">
-        <header className="flex items-center justify-between px-5 py-4 sm:px-8">
+      <div className="relative pb-8">
+        <header className="absolute inset-x-0 top-0 z-20 mx-auto flex max-w-5xl items-center justify-between px-5 pb-4 pt-[calc(env(safe-area-inset-top)+16px)] sm:px-8">
           <div className="flex items-center gap-3">
-            <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Voltar" className="rounded-full border border-border"><ArrowLeft /></Button>
+            <Button type="button" variant="ghost" size="icon" onClick={onClose} aria-label="Voltar" className="rounded-full border border-foreground/20 bg-background/35 backdrop-blur-md hover:bg-background/60"><ArrowLeft /></Button>
             <h1 id="plans-title" className="text-lg font-semibold tracking-normal">Planos</h1>
           </div>
-          <span className="text-xs text-muted-foreground">Kallan Finance</span>
+          <span className="text-xs text-foreground/85">Kallan Finance</span>
         </header>
 
-        <div role="tablist" aria-label="Escolha um plano" className="mx-5 mb-5 grid grid-cols-3 gap-1 rounded-full border border-border bg-surface p-1 sm:mx-8">
+        <div role="tablist" aria-label="Escolha um plano" className="absolute inset-x-5 top-[calc(clamp(360px,60svh,560px)-64px)] z-20 mx-auto grid max-w-sm grid-cols-3 gap-1 rounded-full border border-foreground/20 bg-background/45 p-1 backdrop-blur-md sm:inset-x-8">
           {PLAN_ORDER.map((id) => <Button key={id} id={`plan-tab-${id}`} type="button" role="tab" aria-controls="plan-details" aria-selected={sel === id} tabIndex={sel === id ? 0 : -1} onClick={() => setSel(id)} onKeyDown={(e) => {
             if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(e.key)) return;
             e.preventDefault();
@@ -87,17 +87,17 @@ function PlansScreen({ onClose }: { onClose: () => void }) {
           }} variant={sel === id ? "default" : "ghost"} className={cn("h-10 rounded-full", sel !== id && "text-muted-foreground")}>{PLANS[id].name}</Button>)}
         </div>
 
-        <section id="plan-details" role="tabpanel" aria-labelledby={`plan-tab-${sel}`} className="grid md:grid-cols-[1.05fr_1fr]">
-          <div key={sel} className="relative aspect-[3/2] overflow-hidden motion-safe:animate-fade md:aspect-auto md:min-h-[560px]">
-            <img src={PHOTOS[sel].url} alt={PHOTOS[sel].alt} className="absolute inset-0 h-full w-full object-cover object-center" fetchPriority="high" />
+        <section id="plan-details" role="tabpanel" aria-labelledby={`plan-tab-${sel}`}>
+          <div key={sel} className="relative h-[clamp(360px,60svh,560px)] overflow-hidden motion-safe:animate-fade">
+            <img src={PHOTOS[sel].url} alt={PHOTOS[sel].alt} className="absolute inset-0 h-full w-full object-cover object-[center_40%]" fetchPriority="high" />
             <div className="absolute inset-0 bg-[image:var(--plans-photo-shade)]" />
-            <div className="absolute inset-x-0 bottom-0 px-5 pb-5 sm:px-8 sm:pb-8">
+            <div className="absolute inset-x-0 bottom-0 mx-auto max-w-5xl px-5 pb-20 sm:px-8 sm:pb-24">
               <span className="mb-2 inline-flex items-center gap-2 text-xs font-medium text-foreground"><Icon className="size-4" /> Kallan {p.name}</span>
               <h2 className="max-w-sm text-2xl font-semibold leading-tight tracking-normal md:text-3xl">{TAGLINE[sel]}</h2>
             </div>
           </div>
 
-          <div className="px-5 pt-5 sm:px-8 md:py-6">
+          <div className="mx-auto max-w-5xl px-5 pt-5 sm:px-8 md:py-6">
             <div className="flex items-center justify-between gap-3">
               <p className="text-sm font-semibold">Plano {p.name}</p>
               {current && <span className="inline-flex items-center gap-1.5 text-xs text-muted-foreground"><Check className="size-3.5" /> Seu plano atual</span>}
@@ -111,6 +111,7 @@ function PlansScreen({ onClose }: { onClose: () => void }) {
           </div>
         </section>
 
+        <div className="mx-auto max-w-5xl">
         {ent && <section aria-label="Consumo de inteligência artificial" className="mx-5 mt-6 border-y border-border py-4 sm:mx-8">
           <div className="flex items-center justify-between gap-3 text-xs"><span className="font-medium">Seu uso de IA · {PLANS[ent.plan].name}</span><span className="tabular text-muted-foreground">{ent.aiRemaining} de {ent.aiLimit} restantes</span></div>
           <svg viewBox="0 0 100 2" preserveAspectRatio="none" className="mt-3 h-1 w-full overflow-hidden rounded-full" aria-hidden="true"><path d="M0 1H100" stroke="var(--surface-3)" strokeWidth="2" /><path d={`M0 1H${ratio * 100}`} stroke={ent.aiRemaining === 0 ? "var(--destructive)" : "var(--brand)"} strokeWidth="2" /></svg>
@@ -121,6 +122,7 @@ function PlansScreen({ onClose }: { onClose: () => void }) {
           <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="size-4 shrink-0" /> Open Finance completo em todos os planos.</p>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Valores mensais. A contratação dos planos pagos ainda não está disponível.</p>
         </footer>
+        </div>
       </div>
     </div>
   );
