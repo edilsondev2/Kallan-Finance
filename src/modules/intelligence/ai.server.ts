@@ -28,12 +28,24 @@ const brl = (n: number) => n.toLocaleString('pt-BR', { style: 'currency', curren
 const pct = (n: number | null) => (n === null ? 'sem base' : `${n >= 0 ? '+' : ''}${Math.round(n * 100)}%`);
 const clean = (s: string | null | undefined, max = 60) => (s ?? '').replace(/[\r\n\t]+/g, ' ').replace(/[<>`]/g, '').trim().slice(0, max);
 
-export async function loadFinanceForAI(db: SupabaseClient<Database>): Promise<FinanceData> {
-  const since = new Date(Date.now() - 110 * 86400000).toISOString().slice(0, 10);
+/** Pages through the user's movements (the API returns at most 1000 rows per request), newest first, up to 5000. */
+async function loadTransactions(db: SupabaseClient<Database>, since: string) {
+  const rows: Database['public']['Tables']['transactions']['Row'][] = [];
+  for (let from = 0; from < 5000; from += 1000) {
+    const { data, error } = await db.from('transactions').select('*').gte('occurred_on', since).order('occurred_on', { ascending: false }).range(from, from + 999);
+    if (error) return { data: null, error };
+    rows.push(...(data ?? []));
+    if ((data?.length ?? 0) < 1000) break;
+  }
+  return { data: rows, error: null };
+}
+
+export async function loadFinanceForAI(db: SupabaseClient<Database>, days = 110): Promise<FinanceData> {
+  const since = new Date(Date.now() - days * 86400000).toISOString().slice(0, 10);
   const [accounts, cards, invoices, investments, categories, goals, tx] = await Promise.all([
     db.from('accounts').select('*'), db.from('credit_cards').select('*'), db.from('card_invoices').select('*').order('reference_month', { ascending: false }).limit(24),
     db.from('investments').select('*'), db.from('categories').select('*').eq('scope', 'personal'), db.from('goals').select('*').eq('scope', 'personal'),
-    db.from('transactions').select('*').gte('occurred_on', since).order('occurred_on', { ascending: false }).range(0, 999),
+    loadTransactions(db, since),
   ]);
   if ([accounts, cards, invoices, investments, categories, goals, tx].some((r) => r.error)) throw new Error('Não consegui consultar suas finanças agora.');
   return { accounts: accounts.data ?? [], cards: cards.data ?? [], invoices: invoices.data ?? [], investments: investments.data ?? [], categories: categories.data ?? [], goals: goals.data ?? [], snapshots: [], transactions: tx.data ?? [] };
