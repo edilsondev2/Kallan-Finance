@@ -104,7 +104,14 @@ export function recommendations(d: FinanceData, ref: MonthKey, now: Date): Recom
   return out.sort((a, b) => a.priority - b.priority).slice(0, 6);
 }
 
-export function goalEvolution(d: FinanceData, now: Date) {
+export interface Contribution { goal_id: string; amount: number | string; contributed_on: string }
+
+/** Progress, required pace and the real pace from the user's own contributions (last 3 full months). */
+export function goalEvolution(d: FinanceData, now: Date, contributions: Contribution[] = []) {
+  const ref = monthKeyOf(now);
+  const last6: MonthKey[] = [];
+  let k = ref;
+  for (let i = 0; i < 6; i++) { last6.unshift(k); k = prevMonth(k); }
   return d.goals.filter((g) => g.status === 'active').map((g) => {
     const target = toNumber(g.target_amount), current = toNumber(g.current_amount);
     const remaining = Math.max(0, r2(target - current));
@@ -114,8 +121,13 @@ export function goalEvolution(d: FinanceData, now: Date) {
       monthsLeft = Math.max(0, (dl.getFullYear() - now.getFullYear()) * 12 + dl.getMonth() - now.getMonth());
     }
     const neededPerMonth = remaining > 0 && monthsLeft !== null ? r2(remaining / Math.max(1, monthsLeft)) : null;
-    const status: 'done' | 'behind' | 'open' = remaining === 0 ? 'done' : monthsLeft !== null && monthsLeft <= 1 ? 'behind' : 'open';
-    return { id: g.id, title: g.title, progress: goalProgress(g), remaining, deadline: g.deadline, monthsLeft, neededPerMonth, status };
+    const mine = contributions.filter((c) => c.goal_id === g.id);
+    const history = last6.map((m) => ({ label: new Date(m.year, m.month, 1).toLocaleDateString('pt-BR', { month: 'short' }).replace('.', ''), total: r2(sum(mine.filter((c) => inMonth(c.contributed_on, m)).map((c) => toNumber(c.amount)))) }));
+    const averagePerMonth = mine.length ? r2(sum(history.slice(2, 5).map((h) => h.total)) / 3) : null;
+    const etaMonths = remaining > 0 && averagePerMonth && averagePerMonth > 0 ? Math.ceil(remaining / averagePerMonth) : null;
+    const onPace = neededPerMonth !== null && averagePerMonth !== null ? averagePerMonth >= neededPerMonth : null;
+    const status: 'done' | 'behind' | 'open' = remaining === 0 ? 'done' : (monthsLeft !== null && monthsLeft <= 1) || onPace === false ? 'behind' : 'open';
+    return { id: g.id, title: g.title, progress: goalProgress(g), remaining, deadline: g.deadline, monthsLeft, neededPerMonth, history, averagePerMonth, etaMonths, onPace, hasHistory: mine.length > 0, status };
   });
 }
 

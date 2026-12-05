@@ -26,11 +26,11 @@ const PRO_FEATURES: readonly Feature[] = [...START_FEATURES, 'full_diagnosis', '
 export const PLANS: Record<PlanId, PlanDef> = {
   free: {
     id: 'free', name: 'Free', priceBrl: 0, aiPerMonth: 5, features: [],
-    highlights: ['Open Finance completo, sem limite de instituições', 'Patrimônio, contas, cartões, movimentações, categorias, contas a vencer e metas', '5 respostas da Kallan Intelligence por mês'],
+    highlights: ['Open Finance completo', 'Patrimônio, contas, cartões, movimentações, categorias, contas a vencer e metas', '5 respostas da Kallan Intelligence por mês'],
   },
   start: {
     id: 'start', name: 'Start', priceBrl: 49.9, aiPerMonth: 30, features: START_FEATURES,
-    highlights: ['Tudo do Free', '30 respostas de IA por mês', 'Comparação de gastos entre meses', 'Relatório mensal por categorias', 'Identificação de variações de despesas', 'Recomendações personalizadas com base nos seus dados', 'Acompanhamento da evolução das metas'],
+    highlights: ['Tudo do Free', '30 respostas de IA por mês', 'Comparação de gastos entre meses', 'Relatório mensal por categorias', 'Identificação de variações de despesas', 'Recomendações personalizadas com base nos seus dados', 'Acompanhamento da evolução das metas (histórico de aportes e ritmo)'],
   },
   pro: {
     id: 'pro', name: 'Pro', priceBrl: 99.9, aiPerMonth: 100, features: PRO_FEATURES,

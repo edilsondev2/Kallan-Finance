@@ -27,3 +27,23 @@ Quando escolher o provedor (Asaas, lojas), basta um adaptador que traduza o payl
 ## Para aplicar
 1. Rodar `drizzle/migrations/0006_plans_and_ai_usage.sql` no Supabase (SQL Editor) se não for aplicada automaticamente.
 2. Nada mais é necessário para o Free funcionar. Para testar planos pagos antes da cobrança real, é preciso inserir/atualizar a linha em `subscriptions` pelo painel do Supabase (service role); o app não oferece isso.
+
+## Auditoria: promessa x entrega (05/12/2026)
+| Promessa | Onde é entregue |
+|---|---|
+| Open Finance completo (todos os planos) | Conexões; limite temporário de 3 instituições na fase de testes (`limits.ts`), não é regra de plano |
+| Recursos atuais (patrimônio, contas, cartões, movimentações, categorias, a vencer, metas) | Telas existentes, liberadas a todos |
+| 5 / 30 / 100 respostas de IA | `withAiQuota` + `reserve_ai_usage` |
+| Comparação de gastos entre meses | Inteligência > "Comparação entre meses" (`compareMonths`) |
+| Relatório mensal por categorias | Inteligência > `categoryReport` |
+| Variações de despesas | `expenseVariations` |
+| Recomendações personalizadas | `recommendations` (regras sobre dados reais) |
+| Evolução das metas | `goalEvolution`: progresso, valor mensal necessário, histórico de aportes (`goal_contributions`), ritmo real e prazo estimado |
+| Diagnóstico completo | `fullDiagnosis` |
+| Plano de ação | `actionPlan` |
+| Projeção de gastos e fluxo | `projection` |
+| Simulações | `simulate` + tela "Simulações com seus dados" |
+| Padrões e recorrentes | `patterns` |
+| Relatório avançado | `advancedReport` (6 meses, taxa de poupança, tendência por categoria) |
+
+Todas as análises são verificadas no servidor (`requireFeature`) antes de calcular.

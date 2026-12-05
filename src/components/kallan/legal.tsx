@@ -8,24 +8,27 @@ type Section = { h: string; p: string[] };
 const DOCS: Record<Doc, { title: string; intro: string; sections: Section[] }> = {
   termos: {
     title: "Termos de uso",
-    intro: "Versão preliminar. Ao usar o Kallan Finance você concorda com as regras abaixo.",
+    intro: "Versão preliminar, atualizada em 05/12/2026. Ao usar o Kallan Finance você concorda com as regras abaixo.",
     sections: [
       { h: "O que é o Kallan", p: ["Um aplicativo de organização financeira pessoal. Ele reúne e mostra seus dados (contas, cartões, investimentos, movimentações e metas) para você se planejar melhor."] },
       { h: "O que o Kallan não é", p: ["O Kallan não é banco, corretora, consultoria de investimentos nem assessoria jurídica ou tributária. Nenhum conteúdo do app é recomendação de compra, venda ou contratação de produto financeiro."] },
       { h: "Sua conta", p: ["Você é responsável por manter sua senha em sigilo e por usar dados verdadeiros. Avise-nos se suspeitar de acesso indevido. Podemos suspender contas com uso abusivo ou fraudulento."] },
       { h: "Precisão dos números", p: ["Os valores vêm do que você cadastra e do que as instituições informam via Open Finance. Podem haver atrasos, diferenças de arredondamento ou dados incompletos. Confira sempre no app ou site oficial do seu banco antes de decisões importantes."] },
       { h: "Kallan Intelligence (IA)", p: ["As respostas são geradas por inteligência artificial a partir dos seus números. A IA pode errar e não substitui um profissional."] },
-      { h: "Encerramento", p: ["Você pode apagar sua conta e seus dados a qualquer momento em Configurações. Estes termos podem mudar; avisaremos no app sobre mudanças relevantes."] },
+      { h: "Planos", p: ["O Kallan tem três planos: Free (R$ 0, 5 respostas de IA por mês), Start (R$ 49,90 por mês, 30 respostas e análises de gastos, categorias, variações, recomendações e evolução das metas) e Pro (R$ 99,90 por mês, 100 respostas e diagnóstico completo, plano de ação, projeções, simulações, padrões e relatório avançado). Todas as contas começam no Free. A contratação dos planos pagos ainda não está disponível; quando estiver, a cobrança, a renovação e o cancelamento serão informados antes da contratação, e você só passa a ter um plano pago após a confirmação do pagamento.", "O Open Finance é oferecido em todos os planos. Na fase de testes, o número de instituições conectadas ao mesmo tempo pode ser limitado, e avisaremos no app quando isso mudar."] },
+      { h: "Limite de respostas de IA", p: ["Cada plano tem um número de respostas de IA por mês. Conta apenas a resposta entregue com sucesso: erros e a consulta ao histórico não consomem. O limite do Free renova no dia 1º de cada mês (horário de Brasília); o dos planos pagos renova junto com o período de cobrança. Respostas não usadas não acumulam para o ciclo seguinte."] },
+      { h: "Análises dos planos", p: ["As análises de Start e Pro (comparações, projeções, simulações e planos de ação) são estimativas calculadas a partir dos seus próprios registros. Não são promessa de resultado nem recomendação de investimento."] },
+      { h: "Encerramento", p: ["Você pode apagar sua conta e seus dados a qualquer momento em Perfil. Estes termos podem mudar; avisaremos no app sobre mudanças relevantes."] },
     ],
   },
   privacidade: {
     title: "Política de privacidade",
-    intro: "Versão preliminar, conforme a LGPD (Lei 13.709/2018).",
+    intro: "Versão preliminar, atualizada em 05/12/2026, conforme a LGPD (Lei 13.709/2018).",
     sections: [
-      { h: "Quais dados usamos", p: ["Dados de cadastro (nome, e-mail), dados financeiros que você informa e dados que você autoriza receber das suas instituições via Open Finance (contas, saldos, cartões, investimentos e transações)."] },
+      { h: "Quais dados usamos", p: ["Dados de cadastro (nome, e-mail), dados financeiros que você informa e dados que você autoriza receber das suas instituições via Open Finance (contas, saldos, cartões, investimentos e transações). Também guardamos o seu plano e a contagem mensal de respostas de IA usadas, para aplicar os limites do plano."] },
       { h: "Para que usamos", p: ["Somente para mostrar seu painel, gerar alertas e resumos e responder suas perguntas no Kallan Intelligence. Não vendemos seus dados e não os usamos para publicidade de terceiros."] },
-      { h: "Com quem compartilhamos", p: ["Com provedores que operam o serviço: o provedor Open Finance (para ler seus dados com sua autorização), a hospedagem e banco de dados, e o provedor de IA (que recebe apenas um resumo dos seus números para responder suas perguntas)."] },
-      { h: "Seus direitos", p: ["Você pode acessar, baixar uma cópia, corrigir e apagar seus dados, e revogar consentimentos, em Configurações. A exclusão da conta remove seus dados do Kallan."] },
+      { h: "Com quem compartilhamos", p: ["Com provedores que operam o serviço: o provedor Open Finance (para ler seus dados com sua autorização), a hospedagem e banco de dados, e o provedor de IA (que recebe apenas um resumo dos seus números para responder suas perguntas). Quando a contratação de planos pagos for ativada, o provedor de pagamento tratará os dados de cobrança; o Kallan não guarda número de cartão."] },
+      { h: "Seus direitos", p: ["Você pode acessar, baixar uma cópia, corrigir e apagar seus dados, e revogar consentimentos, em Perfil. A exclusão da conta remove seus dados do Kallan."] },
       { h: "Segurança", p: ["Conexão criptografada, acesso restrito por usuário no banco de dados e limites contra abuso. O Kallan nunca pede nem guarda a senha do seu banco. O CPF é usado apenas para iniciar a conexão e não fica guardado."] },
     ],
   },
@@ -43,6 +46,7 @@ const DOCS: Record<Doc, { title: string; intro: string; sections: Section[] }> =
     intro: "O que ela faz e quais são os limites.",
     sections: [
       { h: "Como responde", p: ["Usa apenas os números do seu app, calculados pelo sistema. Se faltar dado, ela avisa."] },
+      { h: "Quantas respostas", p: ["Free: 5 por mês. Start: 30. Pro: 100. Só conta resposta entregue com sucesso; erro e histórico não consomem. Quando acabam, o app responde apenas com os números calculados, sem IA, até o próximo ciclo."] },
       { h: "Limites", p: ["Pode errar ou interpretar mal. Não dá recomendação de investimento nem aconselhamento jurídico/tributário. Em decisões grandes, fale com um profissional."] },
       { h: "Privacidade", p: ["Cada pergunta envia ao provedor de IA um resumo dos seus números e o histórico recente da conversa. Use “ocultar valores” para que ela fale só em proporções."] },
     ],

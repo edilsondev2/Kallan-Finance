@@ -38,7 +38,12 @@ export const getPlanReport = createServerFn({ method: 'POST' })
       case 'categories': return { kind: data.kind, result: r.categoryReport(d, ref) } as const;
       case 'variations': return { kind: data.kind, result: r.expenseVariations(d, ref, now) } as const;
       case 'recommendations': return { kind: data.kind, result: r.recommendations(d, ref, now) } as const;
-      case 'goals': return { kind: data.kind, result: r.goalEvolution(d, now) } as const;
+      case 'goals': {
+        const since = new Date(now.getFullYear(), now.getMonth() - 6, 1).toISOString().slice(0, 10);
+        const { data: contribs, error } = await context.supabase.from('goal_contributions').select('goal_id, amount, contributed_on').gte('contributed_on', since).limit(2000);
+        if (error) throw new Error('Não consegui consultar seus aportes agora.');
+        return { kind: data.kind, result: r.goalEvolution(d, now, contribs ?? []) } as const;
+      }
       case 'diagnosis': return { kind: data.kind, result: r.fullDiagnosis(d, ref) } as const;
       case 'action_plan': return { kind: data.kind, result: r.actionPlan(d, ref, now) } as const;
       case 'projection': return { kind: data.kind, result: r.projection(d, ref, now) } as const;
