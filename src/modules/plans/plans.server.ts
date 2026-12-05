@@ -2,6 +2,10 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { buildEntitlements, cycleWindow, effectivePlan, planAllows, PLANS, type Entitlements, type Feature, type PlanId, type SubscriptionRow } from './plans';
 
+/** The plan tables come from migration 0006. Until it is applied, say so plainly instead of failing with a generic error. */
+const missingTable = (e: { code?: string; message?: string } | null) => !!e && (e.code === '42P01' || e.code === 'PGRST205' || e.code === 'PGRST202' || /does not exist|schema cache/i.test(e.message ?? ''));
+const PENDING_MESSAGE = 'Os planos ainda não foram ativados no banco de dados (migração 0006 pendente). Avise o administrador do app.';
+
 /** Server-only. Reads and writes with the service role: the browser can never change a plan or a usage count. */
 async function admin(): Promise<SupabaseClient> {
   // The generated types do not know the plan tables yet (they appear after the migration is applied); the queries below are checked by tests.
@@ -11,7 +15,7 @@ async function admin(): Promise<SupabaseClient> {
 export async function loadSubscription(userId: string): Promise<SubscriptionRow | null> {
   const db = await admin();
   const { data, error } = await db.from('subscriptions').select('plan, status, current_period_start, current_period_end').eq('user_id', userId).maybeSingle();
-  if (error) throw new Error('Não foi possível verificar seu plano. Tente novamente.');
+  if (error) throw new Error(missingTable(error) ? PENDING_MESSAGE : 'Não foi possível verificar seu plano. Tente novamente.');
   return data;
 }
 
@@ -21,7 +25,7 @@ export async function getEntitlements(userId: string, now = new Date()): Promise
   const db = await admin();
   const { count, error } = await db.from('ai_usage').select('id', { count: 'exact', head: true })
     .eq('user_id', userId).eq('status', 'completed').gte('created_at', start.toISOString()).lt('created_at', end.toISOString());
-  if (error) throw new Error('Não foi possível verificar seu consumo de IA. Tente novamente.');
+  if (error) throw new Error(missingTable(error) ? PENDING_MESSAGE : 'Não foi possível verificar seu consumo de IA. Tente novamente.');
   return buildEntitlements(sub, count ?? 0, now);
 }
 
@@ -36,7 +40,7 @@ export async function requireFeature(userId: string, feature: Feature): Promise<
 export async function reserveAiAnswer(userId: string, ent: Entitlements): Promise<string | null> {
   const db = await admin();
   const { data, error } = await db.rpc('reserve_ai_usage', { p_user: userId, p_limit: ent.aiLimit, p_start: ent.cycleStart, p_end: ent.cycleEnd });
-  if (error) throw new Error('Não foi possível verificar seu consumo de IA. Tente novamente.');
+  if (error) throw new Error(missingTable(error) ? PENDING_MESSAGE : 'Não foi possível verificar seu consumo de IA. Tente novamente.');
   return typeof data === 'string' ? data : null;
 }
 
