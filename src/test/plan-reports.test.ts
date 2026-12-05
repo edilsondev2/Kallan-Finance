@@ -79,6 +79,26 @@ describe("análises dos planos", () => {
     const g = goalEvolution(data({ goals: [{ id: "g", title: "Viagem", status: "active", target_amount: 1200, current_amount: 200, deadline: "2027-04-30" } as never] }), NOW);
     expect(g[0]).toMatchObject({ remaining: 1000, monthsLeft: 4, neededPerMonth: 250, status: "open" });
   });
+  it("metas: ritmo real vem dos aportes dos últimos 3 meses", () => {
+    const goals = [{ id: "g", title: "Viagem", status: "active", target_amount: 1200, current_amount: 600, deadline: "2027-04-30" } as never];
+    const contribs = [
+      { goal_id: "g", amount: 100, contributed_on: "2026-09-10" }, { goal_id: "g", amount: 100, contributed_on: "2026-10-10" }, { goal_id: "g", amount: 100, contributed_on: "2026-11-10" },
+      { goal_id: "outra", amount: 999, contributed_on: "2026-11-10" },
+    ];
+    const g = goalEvolution(data({ goals }), NOW, contribs)[0]!;
+    expect(g.averagePerMonth).toBe(100);
+    expect(g.neededPerMonth).toBe(150);
+    expect(g.etaMonths).toBe(6);
+    expect(g.onPace).toBe(false);
+    expect(g.status).toBe("behind");
+    expect(g.history).toHaveLength(6);
+  });
+  it("metas sem aportes não inventam ritmo", () => {
+    const g = goalEvolution(data({ goals: [{ id: "g", title: "X", status: "active", target_amount: 500, current_amount: 0, deadline: null } as never] }), NOW, [])[0]!;
+    expect(g.averagePerMonth).toBeNull();
+    expect(g.etaMonths).toBeNull();
+    expect(g.hasHistory).toBe(false);
+  });
   it("plano de ação parte dos números do usuário", () => {
     const steps = actionPlan(data(), REF, NOW);
     expect(steps.some((s) => s.id === "reserve")).toBe(true);

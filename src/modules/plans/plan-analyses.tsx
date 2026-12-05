@@ -66,7 +66,20 @@ function Body({ kind, r }: { kind: ReportKind; r: any }) {
     case "recommendations":
       return r.length === 0 ? <Empty text="Nada a recomendar agora com base nos seus dados." /> : r.map((x: any) => <div key={x.id} className="mb-3 border-l-2 border-primary pl-3"><p className="text-sm font-semibold">{x.title}</p><p className="mt-1 text-xs text-muted-foreground">{x.detail}</p></div>);
     case "goals":
-      return r.length === 0 ? <Empty text="Você ainda não criou metas." /> : r.map((g: any) => <div key={g.id} className="mb-4"><div className="mb-1 flex justify-between text-sm"><span>{g.title}</span><span>{Math.round(g.progress * 100)}%</span></div><ProgressBar value={g.progress} /><p className="mt-1 text-xs text-muted-foreground">{g.status === "done" ? "Meta concluída." : g.neededPerMonth ? <>Faltam <Money value={g.remaining} />; guardar <Money value={g.neededPerMonth} /> por mês até o prazo.</> : <>Faltam <Money value={g.remaining} />. Defina um prazo para ver quanto guardar por mês.</>}</p></div>);
+      return r.length === 0 ? <Empty text="Você ainda não criou metas." /> : r.map((g: any) => (
+        <div key={g.id} className="mb-5">
+          <div className="mb-1 flex justify-between text-sm"><span>{g.title}</span><span>{Math.round(g.progress * 100)}%</span></div>
+          <ProgressBar value={g.progress} tone={g.status === "behind" ? "warning" : "primary"} />
+          {g.status === "done" ? <p className="mt-1 text-xs text-muted-foreground">Meta concluída.</p> : (
+            <>
+              <p className="mt-1 text-xs text-muted-foreground">Faltam <Money value={g.remaining} />{g.neededPerMonth ? <>; para chegar no prazo, guardar <Money value={g.neededPerMonth} /> por mês.</> : ". Defina um prazo para ver quanto guardar por mês."}</p>
+              {g.averagePerMonth !== null && <p className="mt-1 text-xs text-muted-foreground">Seu ritmo nos últimos 3 meses: <Money value={g.averagePerMonth} /> por mês{g.etaMonths ? ` — nesse ritmo faltam cerca de ${g.etaMonths} mês(es)` : ""}{g.onPace === true ? ". Você está no ritmo." : g.onPace === false ? ". Abaixo do necessário." : "."}</p>}
+              {!g.hasHistory && <p className="mt-1 text-xs text-muted-foreground">Registre aportes na meta para acompanhar seu ritmo.</p>}
+              {g.hasHistory && <div className="mt-2 flex items-end gap-1" aria-hidden="true">{g.history.map((h: any, i: number) => { const mx = Math.max(1, ...g.history.map((x: any) => x.total)); return <div key={i} className="flex-1 text-center"><div className="mx-auto w-full rounded-t bg-primary/70" style={{ height: `${Math.max(3, (h.total / mx) * 36)}px` }} /><span className="text-[10px] capitalize text-muted-foreground">{h.label}</span></div>; })}</div>}
+            </>
+          )}
+        </div>
+      ));
     case "diagnosis":
       return !r.enoughData ? <Empty /> : (
         <>
