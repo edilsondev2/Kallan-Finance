@@ -1,7 +1,7 @@
 -- Orçamento mensal por categoria (opcional, definido pelo próprio usuário).
 -- Aditivo: não altera nem apaga nada existente.
 create table if not exists public.category_budgets (
-  user_id uuid not null references auth.users(id) on delete cascade,
+  user_id uuid not null,
   category_id uuid not null references public.categories(id) on delete cascade,
   monthly_limit numeric(14,2) not null check (monthly_limit > 0),
   updated_at timestamptz not null default now(),
