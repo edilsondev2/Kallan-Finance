@@ -34,7 +34,7 @@ const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCa
 
 /** The user is asking about THEIR OWN money, not asking to look up a product in stores. */
 const OWN_FINANCE = /\b(cabe|caber|orcamento|minha (fatura|conta|compra|despesa|meta)|gastei|gastos?|saldo|patrimonio|extrato|quanto (eu )?(gastei|sobrou)|posso (gastar|pagar))\b/;
-const BUY_VERBS = /\b(quero comprar|vou comprar|pretendo comprar|preciso comprar|onde comprar|onde (acho|encontro|tem|vende)|melhor preco|menor preco|mais barat[oa]|pesquis[ae]r?|procur[ae]r?|busc[ae]r?|achar?|me (indica|indique|recomenda|recomende)|quanto custa|quanto (esta|ta) (custando|saindo)|preco d[aeo]s?|ofertas? d[aeo]s?|promocao d[aeo]s?|comparar? precos?)\b/;
+const BUY_VERBS = /\b(preciso d[eao]|queria (uma?|um)|tem alguma?|tem algum|consegue|me (acha|ache|arruma|arrume|mostra|mostre)|quero (uma?|um)|ate r\$|quero comprar|vou comprar|pretendo comprar|preciso comprar|onde comprar|onde (acho|encontro|tem|vende)|melhor preco|menor preco|mais barat[oa]|pesquis[ae]r?|procur[ae]r?|busc[ae]r?|achar?|me (indica|indique|recomenda|recomende)|quanto custa|quanto (esta|ta) (custando|saindo)|preco d[aeo]s?|ofertas? d[aeo]s?|promocao d[aeo]s?|comparar? precos?)\b/;
 const PRODUCT_HINT = /\b(tv|televisao|smart ?tv|celular|smartphone|iphone|galaxy|notebook|laptop|monitor|geladeira|fogao|microondas|maquina de lavar|lavadora|ar condicionado|fone|headphone|tablet|ipad|console|playstation|ps5|xbox|nintendo|bicicleta|bike|cadeira|sofa|colchao|ventilador|aspirador|air ?fryer|fritadeira|cafeteira|impressora|camera|teclado|mouse|ssd|placa de video|tenis|relogio|smartwatch|soundbar|caixa de som|liquidificador|batedeira|[0-9]+ ?(polegadas|"|pol))\b/;
 
 export type Intent = { search: boolean; query: string };
