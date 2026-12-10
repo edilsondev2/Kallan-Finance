@@ -180,3 +180,38 @@ export function parseOffersJson(text: string): unknown {
     return null;
   }
 }
+
+// ---------- product image (read from the store's own product page) ----------
+
+const META = /<meta\s+[^>]*>/gi;
+const attr = (tag: string, name: string): string | null => {
+  const m = tag.match(new RegExp(`${name}\\s*=\\s*("([^"]*)"|'([^']*)')`, 'i'));
+  return m ? (m[2] ?? m[3] ?? '').trim() : null;
+};
+
+/** True for localhost, loopback, private and link-local addresses: never fetched (SSRF guard). */
+export function isPrivateHost(host: string): boolean {
+  const h = host.toLowerCase();
+  if (h === 'localhost' || h.endsWith('.local') || h.endsWith('.internal') || h === '[::1]' || h.startsWith('[')) return true;
+  const m = h.match(/^(\d+)\.(\d+)\.(\d+)\.(\d+)$/);
+  if (!m) return false;
+  const [a, b] = [Number(m[1]), Number(m[2])];
+  return a === 10 || a === 127 || a === 0 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168);
+}
+
+/** The picture the store itself declares for the product (og:image / twitter:image). https only; relative links are resolved. */
+export function extractImageUrl(html: string, pageUrl: string): string | null {
+  for (const tag of html.slice(0, 400_000).match(META) ?? []) {
+    const key = (attr(tag, 'property') ?? attr(tag, 'name') ?? '').toLowerCase();
+    if (key !== 'og:image' && key !== 'og:image:secure_url' && key !== 'twitter:image') continue;
+    const content = attr(tag, 'content');
+    if (!content) continue;
+    try {
+      const u = new URL(content.replace(/&amp;/g, '&'), pageUrl);
+      if (u.protocol === 'https:' && !isPrivateHost(u.hostname) && u.href.length <= 1000) return u.href;
+    } catch {
+      /* next tag */
+    }
+  }
+  return null;
+}

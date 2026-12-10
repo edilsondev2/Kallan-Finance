@@ -1,6 +1,6 @@
 import { chatModel, openaiKey } from './ai.server';
 import { estimateCost, usdBrlRate, PRICE_SOURCE, type Usage } from './ai-cost';
-import { cacheKey, parseOffersJson, sanitizeOffers, SHOPPING_SYSTEM_RULES, type ProductResults } from './product-search';
+import { cacheKey, extractImageUrl, isPrivateHost, parseOffersJson, sanitizeOffers, SHOPPING_SYSTEM_RULES, type ProductOffer, type ProductResults } from './product-search';
 
 /**
  * Kallan Compra Inteligente, server side. Uses OpenAI's own `web_search` tool (Responses API) with the SAME key and model as the chat:
@@ -19,6 +19,31 @@ const inflight = new Map<string, Promise<SearchOutcome>>();
 export type SearchOutcome = { results: ProductResults; record: Record<string, unknown> };
 
 type Item = { type?: string; action?: { type?: string; sources?: { url?: string; image_url?: string }[] }; content?: { type?: string; text?: string; annotations?: { type?: string; url?: string }[] }[] };
+
+/**
+ * Picture of each offer, taken from the og:image the store's own product page declares (one light GET per offer page, 5s, first 400 KB),
+ * and only kept if that address really answers with an image. Anything that fails leaves the card without a picture: never a guess.
+ */
+async function withImages(offers: ProductOffer[]): Promise<ProductOffer[]> {
+  return Promise.all(
+    offers.map(async (o) => {
+      if (o.imageUrl) return o;
+      try {
+        if (isPrivateHost(new URL(o.url).hostname)) return o;
+        const page = await fetch(o.url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; KallanBot/1.0; link preview)', accept: 'text/html' }, signal: AbortSignal.timeout(5000) });
+        if (!page.ok || isPrivateHost(new URL(page.url).hostname) || !(page.headers.get('content-type') ?? '').includes('html')) return o;
+        const html = (await page.text()).slice(0, 400_000);
+        const img = extractImageUrl(html, page.url);
+        if (!img) return o;
+        const chk = await fetch(img, { method: 'GET', headers: { range: 'bytes=0-0' }, signal: AbortSignal.timeout(4000) });
+        if (!(chk.ok || chk.status === 206) || !(chk.headers.get('content-type') ?? '').startsWith('image/')) return o;
+        return { ...o, imageUrl: img };
+      } catch {
+        return o;
+      }
+    }),
+  );
+}
 
 async function callSearch(query: string): Promise<SearchOutcome> {
   const model = chatModel();
@@ -64,7 +89,7 @@ async function callSearch(query: string): Promise<SearchOutcome> {
       }
     }
   }
-  const offers = sanitizeOffers(parseOffersJson(text), sources, images);
+  const offers = await withImages(sanitizeOffers(parseOffersJson(text), sources, images));
   const u = json.usage ?? {};
   const usage: Usage = { inputTokens: u.input_tokens ?? null, outputTokens: u.output_tokens ?? null, cachedInputTokens: u.input_tokens_details?.cached_tokens ?? null, reasoningTokens: null };
   const rate = usdBrlRate(process.env['USD_BRL_RATE']);
@@ -88,6 +113,7 @@ async function callSearch(query: string): Promise<SearchOutcome> {
     price_source: costUsd === null ? null : PRICE_SOURCE,
     sources_consulted: new Set(sources).size,
     offers_shown: offers.length,
+    offers_with_image: offers.filter((o) => o.imageUrl).length,
   };
   return { results: { query, queriedAt: new Date().toISOString(), offers }, record };
 }

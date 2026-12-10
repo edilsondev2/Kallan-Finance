@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAnalysis, cacheKey, detectShoppingIntent, parseOffersJson, sanitizeOffers, totalCost } from "@/modules/intelligence/product-search";
+import { extractImageUrl, isPrivateHost, buildAnalysis, cacheKey, detectShoppingIntent, parseOffersJson, sanitizeOffers, totalCost } from "@/modules/intelligence/product-search";
 
 // Synthetic fixtures only: these are NOT real products, prices or stores. They exercise the rules, not the web.
 const SRC = ["https://loja-a.example/produto/1", "https://loja-b.example/p/2"];
@@ -73,5 +73,22 @@ describe("misc", () => {
   it("parses JSON inside a fence and rejects garbage", () => {
     expect(parseOffersJson('```json\n{"offers":[]}\n```')).toEqual([]);
     expect(parseOffersJson("sem json")).toBeNull();
+  });
+});
+
+describe("product image", () => {
+  const page = "https://loja-a.example/produto/1";
+  it("reads og:image, resolves relative links, https only", () => {
+    expect(extractImageUrl('<meta property="og:image" content="/img/a.jpg">', page)).toBe("https://loja-a.example/img/a.jpg");
+    expect(extractImageUrl("<meta content='https://cdn.example/b.png' property='og:image'>", page)).toBe("https://cdn.example/b.png");
+    expect(extractImageUrl('<meta property="og:image" content="http://cdn.example/c.png">', page)).toBeNull();
+    expect(extractImageUrl("<html>sem meta</html>", page)).toBeNull();
+  });
+  it("blocks private hosts", () => {
+    expect(isPrivateHost("localhost")).toBe(true);
+    expect(isPrivateHost("192.168.0.5")).toBe(true);
+    expect(isPrivateHost("169.254.169.254")).toBe(true);
+    expect(isPrivateHost("loja-a.example")).toBe(false);
+    expect(extractImageUrl('<meta property="og:image" content="https://10.0.0.1/x.png">', page)).toBeNull();
   });
 });
