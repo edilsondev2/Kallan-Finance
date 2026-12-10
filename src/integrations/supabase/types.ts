@@ -224,6 +224,34 @@ export type Database = {
           },
         ]
       }
+      ai_usage: {
+        Row: {
+          completed_at: string | null
+          conversation_id: string | null
+          created_at: string
+          id: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed_at?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          id?: string
+          status?: string
+          user_id: string
+        }
+        Update: {
+          completed_at?: string | null
+          conversation_id?: string | null
+          created_at?: string
+          id?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       audit_logs: {
         Row: {
           action: string
@@ -287,6 +315,31 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      billing_events: {
+        Row: {
+          event_id: string
+          event_type: string
+          provider: string
+          received_at: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          event_id: string
+          event_type: string
+          provider: string
+          received_at?: string
+          user_id?: string | null
+        }
+        Update: {
+          event_id?: string
+          event_type?: string
+          provider?: string
+          received_at?: string
+          user_id?: string | null
+        }
+        Relationships: []
       }
       blocks: {
         Row: {
@@ -538,6 +591,36 @@ export type Database = {
             columns: ["business_id"]
             isOneToOne: false
             referencedRelation: "businesses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      category_budgets: {
+        Row: {
+          category_id: string
+          monthly_limit: number
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          category_id: string
+          monthly_limit: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          category_id?: string
+          monthly_limit?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "category_budgets_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "categories"
             referencedColumns: ["id"]
           },
         ]
@@ -1283,6 +1366,40 @@ export type Database = {
         }
         Relationships: []
       }
+      subscriptions: {
+        Row: {
+          current_period_end: string | null
+          current_period_start: string | null
+          plan: string
+          provider: string | null
+          provider_ref: string | null
+          status: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          current_period_end?: string | null
+          current_period_start?: string | null
+          plan?: string
+          provider?: string | null
+          provider_ref?: string | null
+          status?: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          current_period_end?: string | null
+          current_period_start?: string | null
+          plan?: string
+          provider?: string | null
+          provider_ref?: string | null
+          status?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       transactions: {
         Row: {
           account_id: string | null
@@ -1434,6 +1551,15 @@ export type Database = {
       }
       is_blocked_between: { Args: { _a: string; _b: string }; Returns: boolean }
       is_moderator: { Args: { _user_id: string }; Returns: boolean }
+      reserve_ai_usage: {
+        Args: {
+          p_end: string
+          p_limit: number
+          p_start: string
+          p_user: string
+        }
+        Returns: string
+      }
     }
     Enums: {
       account_type: "checking" | "savings" | "wallet" | "other"

@@ -36,6 +36,20 @@
       "when": 1796129360943,
       "tag": "0004_bind_shared_media_to_visible_owner_content",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796871135802,
+      "tag": "0005_category_budgets_apply",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796871160527,
+      "tag": "0006_plans_and_ai_usage_apply",
+      "breakpoints": true
     }
   ]
 }
