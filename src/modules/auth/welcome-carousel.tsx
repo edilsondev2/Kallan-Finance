@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { KallanGlyph } from '@/components/kallan/logo';
 import { welcomePhotos } from './welcome-photos';
+import { useDarkBackdrop } from '@/lib/use-dark-backdrop';
 
 const slides = [
   { id: 'organizado', ...welcomePhotos[0], title: 'Seu dinheiro organizado, sem complicação' },
@@ -15,6 +16,7 @@ const slides = [
  * press and hold to pause. `action`/`secondary` are the bottom buttons; `onContinue` is the returning-client variant.
  */
 export function WelcomeCarousel({ action, secondary, onContinue }: { action?: React.ReactNode; secondary?: React.ReactNode; onContinue?: (() => void) | undefined }) {
+  useDarkBackdrop();
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
   const start = useRef<number | null>(null);

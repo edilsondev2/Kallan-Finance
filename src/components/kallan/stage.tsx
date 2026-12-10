@@ -1,6 +1,7 @@
 import { useEffect, useRef, type CSSProperties, type ReactNode } from "react";
 import { welcomePhotos } from "@/modules/auth/welcome-photos";
 import { cn } from "@/lib/utils";
+import { useDarkBackdrop } from "@/lib/use-dark-backdrop";
 
 const PHOTOS = welcomePhotos.map(photo => photo.src);
 
@@ -11,6 +12,7 @@ const PHOTOS = welcomePhotos.map(photo => photo.src);
  */
 export function AuthStage({ children, className }: { children: ReactNode; className?: string }) {
   const ref = useRef<HTMLDivElement>(null);
+  useDarkBackdrop();
 
   useEffect(() => {
     const el = ref.current;

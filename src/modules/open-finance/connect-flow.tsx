@@ -116,6 +116,7 @@ export function ConnectFlow({ onClose }: { onClose: () => void }) {
         const direct = await directFn({ data: { institutionId: picked.id, cpf, origin: window.location.origin } });
         if (direct.authUrl) {
           setCpf("");
+          try { localStorage.setItem("kf-of-connecting", String(Date.now())); } catch { /* ignore */ }
           window.location.assign(direct.authUrl);
           return;
         }
