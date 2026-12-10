@@ -25,6 +25,7 @@ export function useRecoverConnections() {
         .then(async (r) => {
           if (!r.recovered.length) return;
           await Promise.all([qc.invalidateQueries({ queryKey: ["of-connections", userId] }), qc.invalidateQueries({ queryKey: ["finance", userId] })]);
+          window.dispatchEvent(new Event("kf:of-refresh-now"));
           toast.success(r.recovered.length === 1 ? `Dados de ${r.recovered[0]} carregados.` : `Dados de ${r.recovered.length} instituições carregados.`);
         })
         .catch(() => undefined)

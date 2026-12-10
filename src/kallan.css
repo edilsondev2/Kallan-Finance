@@ -1738,7 +1738,8 @@
   .k-stage {
     position: relative;
     isolation: isolate;
-    min-height: 100dvh;
+    min-height: 100vh;
+    min-height: 100lvh;
     overflow: hidden;
     background: var(--background);
     color: var(--foreground);

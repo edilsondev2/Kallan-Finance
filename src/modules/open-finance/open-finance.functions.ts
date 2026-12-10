@@ -273,9 +273,10 @@ export const listMyConnections = createServerFn({ method: 'GET' }).middleware([r
  */
 export const autoRefreshMine = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .handler(async ({ context }) => {
+  .inputValidator((d: unknown) => z.object({ force: z.boolean().optional() }).parse(d ?? {}))
+  .handler(async ({ data, context }) => {
     (await import('@/lib/rate-limit.server')).rateLimit(`autoRefreshMine:${context.userId}`, 6, 60000);
     const { runDailySync } = await import('./daily-sync.server');
-    const r = await runDailySync(new Date(), { userId: context.userId, minAgeH: 0.5, budgetMs: 40_000 });
+    const r = await runDailySync(new Date(), { userId: context.userId, minAgeH: data.force ? 0 : 0.5, budgetMs: 40_000 });
     return { synced: r.synced, checked: r.checked };
   });
