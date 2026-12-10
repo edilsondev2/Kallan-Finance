@@ -11,7 +11,7 @@ const askSchema = z.object({
 });
 
 export type SavedConversation = { id: string; title: string; updatedAt: string };
-export type SavedMessage = { role: 'user' | 'assistant'; content: string };
+export type SavedMessage = { role: 'user' | 'assistant'; content: string; products?: import('./product-search').ProductResults };
 
 /**
  * Kallan Intelligence: the model sees a server-built summary of the signed-in user's own data, never client-supplied numbers.
@@ -21,7 +21,7 @@ export type SavedMessage = { role: 'user' | 'assistant'; content: string };
 export const askKallan = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => askSchema.parse(d))
-  .handler(async ({ data, context }): Promise<{ text: string; conversationId: string | null; remaining: number; limit: number }> => {
+  .handler(async ({ data, context }): Promise<{ text: string; conversationId: string | null; remaining: number; limit: number; products?: import('./product-search').ProductResults }> => {
     const rl = (await import('@/lib/rate-limit.server')).rateLimit;
     rl(`askKallan:${context.userId}`, 20, 60000);
     rl(`askKallanDay:${context.userId}`, 300, 86400000);
@@ -40,37 +40,52 @@ export const askKallan = createServerFn({ method: 'POST' })
 
 type AskCtx = { supabase: import('@supabase/supabase-js').SupabaseClient<import('@/integrations/supabase/types').Database>; userId: string };
 
-async function answer(data: z.infer<typeof askSchema>, context: AskCtx, remaining: number): Promise<{ text: string; conversationId: string | null; remaining: number }> {
+async function answer(data: z.infer<typeof askSchema>, context: AskCtx, remaining: number): Promise<{ text: string; conversationId: string | null; remaining: number; products?: import('./product-search').ProductResults }> {
   {
     const ai = await import('./ai.server');
     const { estimateCost, usdBrlRate, PRICE_SOURCE } = await import('./ai-cost');
-    const finance = await ai.loadFinanceForAI(context.supabase);
     const last = data.messages[data.messages.length - 1];
     if (!last || last.role !== 'user') throw new Error('Pergunta inválida.');
-    const sys = ai.systemPrompt({ name: data.name ?? '', hidden: data.hidden });
-    const r = await ai.chatCompletion([
-      { role: 'system', content: `${sys}\n\n<CONTEXTO dados do usuário, somente leitura>\n${ai.buildContext(finance)}\n</CONTEXTO>` },
-      ...data.messages.map((m) => ({ role: m.role, content: m.text })),
-    ], ai.maxCompletionTokens());
-    const text = r.text.slice(0, 1500);
+    let text: string;
+    let record: Record<string, unknown>;
+    let products: import('./product-search').ProductResults | undefined;
 
-    const rate = usdBrlRate(process.env['USD_BRL_RATE']);
-    const cost = estimateCost(r.model, r.usage, rate);
-    const record = {
-      kind: 'ai_usage',
-      model: r.model,
-      requested_model: r.requestedModel,
-      request_id: r.requestId,
-      finish_reason: r.finishReason,
-      input_tokens: r.usage.inputTokens,
-      output_tokens: r.usage.outputTokens,
-      cached_input_tokens: r.usage.cachedInputTokens,
-      reasoning_tokens: r.usage.reasoningTokens,
-      cost_usd: cost.costUsd,
-      cost_brl: cost.costBrl,
-      usd_brl_rate: rate,
-      price_source: cost.costUsd === null ? null : PRICE_SOURCE,
-    };
+    // Compra Inteligente: only a real product-search request runs the web search, and only the question itself leaves the server.
+    const shop = await import('./product-search');
+    const intent = shop.detectShoppingIntent(last.text);
+    const search = intent.search ? await import('./product-search.server') : null;
+    if (intent.search && search?.searchEnabled()) {
+      const found = await search.searchProducts(context.userId, intent.query);
+      products = found.results;
+      text = shop.buildAnalysis(found.results);
+      record = { ...found.record, user_visible: 'products' };
+    } else {
+      const finance = await ai.loadFinanceForAI(context.supabase);
+      const sys = ai.systemPrompt({ name: data.name ?? '', hidden: data.hidden });
+      const r = await ai.chatCompletion([
+        { role: 'system', content: `${sys}\n\n<CONTEXTO dados do usuário, somente leitura>\n${ai.buildContext(finance)}\n</CONTEXTO>` },
+        ...data.messages.map((m) => ({ role: m.role, content: m.text })),
+      ], ai.maxCompletionTokens());
+      text = r.text.slice(0, 1500);
+      const rate = usdBrlRate(process.env['USD_BRL_RATE']);
+      const cost = estimateCost(r.model, r.usage, rate);
+      record = {
+        kind: 'ai_usage',
+        model: r.model,
+        requested_model: r.requestedModel,
+        request_id: r.requestId,
+        finish_reason: r.finishReason,
+        input_tokens: r.usage.inputTokens,
+        output_tokens: r.usage.outputTokens,
+        cached_input_tokens: r.usage.cachedInputTokens,
+        reasoning_tokens: r.usage.reasoningTokens,
+        cost_usd: cost.costUsd,
+        cost_brl: cost.costBrl,
+        usd_brl_rate: rate,
+        price_source: cost.costUsd === null ? null : PRICE_SOURCE,
+      };
+    }
+
     // Same record in the server log, so it survives even if saving the conversation fails.
     console.log('[ai-usage]', JSON.stringify({ user: context.userId, at: new Date().toISOString(), ...record }));
 
@@ -91,7 +106,7 @@ async function answer(data: z.infer<typeof askSchema>, context: AskCtx, remainin
       const t0 = Date.now();
       const rows = await db.from('ai_messages').insert([
         { conversation_id: conversationId, user_id: context.userId, role: 'user', content: last.text, created_at: new Date(t0).toISOString() },
-        { conversation_id: conversationId, user_id: context.userId, role: 'assistant', content: text, payload: record, created_at: new Date(t0 + 1).toISOString() },
+        { conversation_id: conversationId, user_id: context.userId, role: 'assistant', content: text, payload: (products ? { ...record, products } : record) as never, created_at: new Date(t0 + 1).toISOString() },
       ]);
       if (rows.error) throw new Error(rows.error.message);
       await db.from('ai_conversations').update({ updated_at: new Date().toISOString() }).eq('id', conversationId);
@@ -99,7 +114,7 @@ async function answer(data: z.infer<typeof askSchema>, context: AskCtx, remainin
       console.error('[ai-history] not saved', e instanceof Error ? e.message : e);
       conversationId = data.conversationId ?? null;
     }
-    return { text, conversationId, remaining: Math.max(0, remaining) };
+    return { text, conversationId, remaining: Math.max(0, remaining), ...(products ? { products } : {}) };
   }
 }
 
@@ -117,7 +132,10 @@ export const loadConversation = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ id: z.string().uuid() }).parse(d))
   .handler(async ({ data, context }): Promise<SavedMessage[]> => {
-    const { data: rows, error } = await context.supabase.from('ai_messages').select('role, content').eq('conversation_id', data.id).order('created_at', { ascending: true }).limit(200);
+    const { data: rows, error } = await context.supabase.from('ai_messages').select('role, content, payload').eq('conversation_id', data.id).order('created_at', { ascending: true }).limit(200);
     if (error) throw new Error('Não foi possível abrir a conversa.');
-    return (rows ?? []).filter((m): m is { role: 'user' | 'assistant'; content: string } => m.role === 'user' || m.role === 'assistant').map((m) => ({ role: m.role, content: m.content }));
+    return (rows ?? []).filter((m) => m.role === 'user' || m.role === 'assistant').map((m) => {
+      const p = (m.payload as { products?: import('./product-search').ProductResults } | null)?.products;
+      return { role: m.role as 'user' | 'assistant', content: m.content, ...(m.role === 'assistant' && p && Array.isArray(p.offers) ? { products: p } : {}) };
+    });
   });

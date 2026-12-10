@@ -17,6 +17,7 @@ export type Block =
   | { kind: "p"; parts: Part[] }
   | { kind: "mini"; rows: MiniRow[] }
   | { kind: "chart"; title: string; caption: string; items: ChartItem[] }
+  | { kind: "products"; results: import("./product-search").ProductResults }
   | { kind: "acts"; acts: Act[] };
 
 export type ReplyInput = {
