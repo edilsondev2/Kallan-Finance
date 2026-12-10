@@ -1285,6 +1285,55 @@
   .k-chip:active {
     transform: scale(0.97);
   }
+  .k-prods {
+    display: grid;
+    gap: 10px;
+    max-width: 440px;
+  }
+  .k-prod {
+    display: flex;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 20px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    min-width: 0;
+  }
+  .k-prod-img {
+    width: 72px;
+    height: 72px;
+    flex: none;
+    object-fit: contain;
+    border-radius: 12px;
+    background: #fff;
+  }
+  .k-prod-body {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+    flex: 1;
+  }
+  .k-prod-body small,
+  .k-prod-store {
+    color: var(--muted-foreground);
+    font-size: 12px;
+  }
+  .k-prod-name {
+    overflow-wrap: anywhere;
+    line-height: 1.25;
+  }
+  .k-prod-price {
+    font-size: 18px;
+  }
+  .k-prod-price small {
+    font-size: 11px;
+    font-weight: 500;
+  }
+  .k-prod .k-chip {
+    justify-self: start;
+    margin-top: 6px;
+    text-decoration: none;
+  }
   .k-mini {
     display: grid;
     gap: 14px;

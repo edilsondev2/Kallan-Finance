@@ -8,6 +8,7 @@ import { toast } from "sonner";
 import { useUserId } from "@/modules/auth/auth-context";
 import { financeQueryOptions, selectFinanceData } from "@/modules/finance/queries";
 import { useHideValues, useMyProfile, useSettings } from "@/modules/settings/queries";
+import type { ProductResults } from "@/modules/intelligence/product-search";
 import { buildReply, chartFor, SUGGESTIONS, type Act, type Block, type ChartItem, type MiniRow } from "@/modules/intelligence/chat-replies";
 import { firstName } from "@/lib/format";
 import { CategoryIcon, categoryColor } from "./category-icon";
@@ -209,6 +210,30 @@ function textToBlocks(raw: string): Block[] {
   return acts.length ? [...paragraphs, { kind: "acts", acts }] : paragraphs;
 }
 
+const money = (n: number) => n.toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
+
+/** Offers found by the web search. Every field shown was confirmed on the store page; what was not is labelled "não verificado". */
+function ProductCards({ results }: { results: ProductResults }) {
+  return (
+    <div className="k-prods">
+      {results.offers.map((o) => (
+        <article key={o.url} className="k-prod">
+          {o.imageUrl ? <img src={o.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="k-prod-img" /> : null}
+          <div className="k-prod-body">
+            <b className="k-prod-name">{o.name}</b>
+            <span className="k-prod-store">{o.store}</span>
+            <strong className="k-prod-price">{money(o.priceBrl)} <small>à vista</small></strong>
+            <small>Frete: {o.shipping.status === "gratis" ? "grátis" : o.shipping.status === "valor" && o.shipping.brl !== null ? money(o.shipping.brl) : "não verificado (confira na loja)"}</small>
+            <small>Entrega: {o.delivery ?? "não verificado"}</small>
+            <small>Parcelamento: {o.installments ?? "não verificado"}</small>
+            <a href={o.url} target="_blank" rel="noopener noreferrer nofollow" className="k-chip">Ver na loja</a>
+          </div>
+        </article>
+      ))}
+    </div>
+  );
+}
+
 function Blocks({ blocks, onAsk, onNavigate, limit = Infinity }: { blocks: Block[]; onAsk: (q: string) => void; onNavigate: () => void; limit?: number }) {
   const total = textLength(blocks);
   let budget = limit;
@@ -234,6 +259,13 @@ function Blocks({ blocks, onAsk, onNavigate, limit = Infinity }: { blocks: Block
           return (
             <div key={i} className="k-fadein">
               <ChartCard title={blk.title} caption={blk.caption} items={blk.items} />
+            </div>
+          );
+        }
+        if (blk.kind === "products") {
+          return (
+            <div key={i} className="k-fadein">
+              <ProductCards results={blk.results} />
             </div>
           );
         }
@@ -353,13 +385,21 @@ function ChatOverlay({ messages, setMessages, convId, setConvId, nextId, origin,
           void qc.invalidateQueries({ queryKey: ["my-plan", userId] });
           blocks = textToBlocks(r.text);
           if (!blocks.length) throw new Error("empty");
+          if (r.products?.offers.length) {
+            const at = blocks.findIndex((b) => b.kind === "p");
+            blocks = [...blocks.slice(0, at + 1), { kind: "products", results: r.products }, ...blocks.slice(at + 1)];
+          }
           const chart = chartFor(q, { data: resolved?.data ?? null, mode: resolved?.mode ?? "empty", now: new Date(), hidden });
           if (chart) blocks = [...blocks, chart];
         } catch (e) {
+          const searchDown = e instanceof Error && e.message.startsWith("BUSCA_INDISPONIVEL:");
           if (e instanceof Error && e.message.startsWith("LIMITE_IA:")) toast(`${e.message.slice(10).trim()} Respondendo só com os números do app.`);
           else if (e instanceof Error && /OpenAI|configurada/.test(e.message)) toast(`${e.message} Respondendo só com os números do app.`);
           // No key yet, no network or a limit: the local, number-only answer keeps the conversation going.
-          blocks = buildReply(q, { data: resolved?.data ?? null, mode: resolved?.mode ?? "empty", now: new Date(), hidden, name, failed: finance.isError });
+          // Search down: say so plainly (nothing was consumed) instead of a number-only reply that would not help.
+          blocks = searchDown
+            ? [{ kind: "p", parts: [`${(e as Error).message.slice(19).trim()} Não vou chutar preços nem lojas.`] }]
+            : buildReply(q, { data: resolved?.data ?? null, mode: resolved?.mode ?? "empty", now: new Date(), hidden, name, failed: finance.isError });
         }
         const wait = Math.max(0, 1500 - (Date.now() - started));
         await new Promise((res) => window.setTimeout(res, wait)); // not tracked: closing the chat must not swallow the answer
@@ -450,7 +490,12 @@ function ChatOverlay({ messages, setMessages, convId, setConvId, nextId, origin,
         const id = nextId.current++;
         if (m.role === "user") return { id, role: "user", text: m.content };
         revealed.add(id); // already read: do not replay the typing
-        return { id, role: "bot", blocks: textToBlocks(m.content) };
+        let blocks = textToBlocks(m.content);
+        if (m.products?.offers.length) {
+          const at = blocks.findIndex((b) => b.kind === "p");
+          blocks = [...blocks.slice(0, at + 1), { kind: "products", results: m.products }, ...blocks.slice(at + 1)];
+        }
+        return { id, role: "bot", blocks };
       });
       setMessages(msgs);
       setConvId(c.id);
