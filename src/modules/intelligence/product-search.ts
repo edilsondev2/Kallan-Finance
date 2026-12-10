@@ -82,7 +82,7 @@ const orNull = (s: unknown, max: number): string | null => strip(s, max) || null
 export function sanitizeOffers(raw: unknown, sourceUrls: string[], imageUrls: string[] = []): ProductOffer[] {
   if (!Array.isArray(raw)) return [];
   const allowedHosts = new Set(sourceUrls.map(hostOf).filter((h): h is string => !!h));
-  const allowedImages = new Set(imageUrls);
+  void imageUrls;
   const out: ProductOffer[] = [];
   const seen = new Set<string>();
   for (const r of raw) {
@@ -106,7 +106,10 @@ export function sanitizeOffers(raw: unknown, sourceUrls: string[], imageUrls: st
     else if (typeof o['shipping_brl'] === 'number' && Number.isFinite(o['shipping_brl']) && o['shipping_brl'] > 0 && o['shipping_brl'] < 100_000) {
       shipping = { status: 'valor', brl: Math.round(o['shipping_brl'] * 100) / 100 };
     }
-    const img = typeof o['image_url'] === 'string' && o['image_url'].startsWith('https://') && allowedImages.has(o['image_url']) ? o['image_url'] : null;
+    // Candidate only: the server fetches it and keeps it only if it really answers as an image (see withImages).
+    const cand = typeof o['image_url'] === 'string' ? o['image_url'].trim().slice(0, 1000) : '';
+    const candHost = hostOf(cand);
+    const img = cand.startsWith('https://') && candHost && !isPrivateHost(candHost) ? cand : null;
     out.push({
       name,
       store,
@@ -165,7 +168,7 @@ export const SHOPPING_SYSTEM_RULES = [
   'url deve ser o link direto da página do produto (https). Nunca invente links, preços, lojas, prazos, parcelas ou imagens.',
   'shipping: "gratis" só se a página afirmar frete grátis; shipping_brl só se a página mostrar o valor. Caso contrário, null. Não presuma CEP/região.',
   'delivery e installments: copie o que a página informa; se não informar, null.',
-  'image_url: só se a busca retornou a imagem real do produto; senão null.',
+  'image_url: endereço https da foto principal do produto, copiado da página da oferta (a imagem do próprio produto, nunca de outro); se não souber, null.',
   'Se não achar ofertas confiáveis, retorne {"offers":[]}.',
 ].join('\n');
 
@@ -212,6 +215,30 @@ export function extractImageUrl(html: string, pageUrl: string): string | null {
     } catch {
       /* next tag */
     }
+  }
+  return null;
+}
+
+/** Fallback: the first product image in the page's JSON-LD (schema.org Product). */
+export function extractJsonLdImage(html: string, pageUrl: string): string | null {
+  const blocks = html.slice(0, 600_000).match(/<script[^>]+application\/ld\+json[^>]*>[\s\S]*?<\/script>/gi) ?? [];
+  const find = (n: unknown): string | null => {
+    if (Array.isArray(n)) { for (const x of n) { const r = find(x); if (r) return r; } return null; }
+    if (!n || typeof n !== 'object') return typeof n === 'string' ? n : null;
+    const o = n as Record<string, unknown>;
+    const img = o['image'];
+    if (typeof img === 'string') return img;
+    if (Array.isArray(img) && img.length) return find(img[0]);
+    if (img && typeof img === 'object') return typeof (img as Record<string, unknown>)['url'] === 'string' ? ((img as Record<string, unknown>)['url'] as string) : null;
+    for (const v of Object.values(o)) if (v && typeof v === 'object') { const r = find(v); if (r) return r; }
+    return null;
+  };
+  for (const b of blocks) {
+    try {
+      const raw = b.replace(/^<script[^>]*>/i, '').replace(/<\/script>$/i, '');
+      const u = new URL((find(JSON.parse(raw)) ?? '').trim(), pageUrl);
+      if (u.protocol === 'https:' && !isPrivateHost(u.hostname)) return u.href;
+    } catch { /* next block */ }
   }
   return null;
 }

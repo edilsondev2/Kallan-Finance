@@ -1,6 +1,6 @@
 import { chatModel, openaiKey } from './ai.server';
 import { estimateCost, usdBrlRate, PRICE_SOURCE, type Usage } from './ai-cost';
-import { cacheKey, extractImageUrl, isPrivateHost, parseOffersJson, sanitizeOffers, SHOPPING_SYSTEM_RULES, type ProductOffer, type ProductResults } from './product-search';
+import { cacheKey, extractImageUrl, extractJsonLdImage, isPrivateHost, parseOffersJson, sanitizeOffers, SHOPPING_SYSTEM_RULES, type ProductOffer, type ProductResults } from './product-search';
 
 /**
  * Kallan Compra Inteligente, server side. Uses OpenAI's own `web_search` tool (Responses API) with the SAME key and model as the chat:
@@ -24,23 +24,45 @@ type Item = { type?: string; action?: { type?: string; sources?: { url?: string;
  * Picture of each offer, taken from the og:image the store's own product page declares (one light GET per offer page, 5s, first 400 KB),
  * and only kept if that address really answers with an image. Anything that fails leaves the card without a picture: never a guess.
  */
+async function isRealImage(url: string): Promise<boolean> {
+  try {
+    const r = await fetch(url, { headers: { range: 'bytes=0-0', 'user-agent': UA, accept: 'image/*' }, signal: AbortSignal.timeout(4000) });
+    return (r.ok || r.status === 206) && (r.headers.get('content-type') ?? '').startsWith('image/');
+  } catch {
+    return false;
+  }
+}
+
+const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36';
+
+/**
+ * Picture of each offer. Candidates, in order: the image the search model saw on the page, the og:image the store declares,
+ * the product image in the page's JSON-LD. A candidate is kept only if its address really answers as an image;
+ * if none does, the card has no picture (never a guess, never another product's photo).
+ */
 async function withImages(offers: ProductOffer[]): Promise<ProductOffer[]> {
   return Promise.all(
     offers.map(async (o) => {
-      if (o.imageUrl) return o;
+      const why: string[] = [];
       try {
-        if (isPrivateHost(new URL(o.url).hostname)) return o;
-        const page = await fetch(o.url, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; KallanBot/1.0; link preview)', accept: 'text/html' }, signal: AbortSignal.timeout(5000) });
-        if (!page.ok || isPrivateHost(new URL(page.url).hostname) || !(page.headers.get('content-type') ?? '').includes('html')) return o;
-        const html = (await page.text()).slice(0, 400_000);
-        const img = extractImageUrl(html, page.url);
-        if (!img) return o;
-        const chk = await fetch(img, { method: 'GET', headers: { range: 'bytes=0-0' }, signal: AbortSignal.timeout(4000) });
-        if (!(chk.ok || chk.status === 206) || !(chk.headers.get('content-type') ?? '').startsWith('image/')) return o;
-        return { ...o, imageUrl: img };
-      } catch {
-        return o;
+        if (o.imageUrl && (await isRealImage(o.imageUrl))) return o;
+        if (o.imageUrl) why.push('model-image-invalid');
+        if (isPrivateHost(new URL(o.url).hostname)) return { ...o, imageUrl: null };
+        const page = await fetch(o.url, { headers: { 'user-agent': UA, accept: 'text/html,application/xhtml+xml', 'accept-language': 'pt-BR,pt;q=0.9' }, signal: AbortSignal.timeout(6000) });
+        if (!page.ok) why.push(`page-${page.status}`);
+        else if (isPrivateHost(new URL(page.url).hostname)) why.push('redirect-private');
+        else {
+          const html = (await page.text()).slice(0, 600_000);
+          for (const img of [extractImageUrl(html, page.url), extractJsonLdImage(html, page.url)]) {
+            if (img && (await isRealImage(img))) return { ...o, imageUrl: img };
+          }
+          why.push('no-image-in-page');
+        }
+      } catch (e) {
+        why.push(e instanceof Error ? e.name : 'error');
       }
+      console.log('[product-image] none', new URL(o.url).hostname, why.join(','));
+      return { ...o, imageUrl: null };
     }),
   );
 }
