@@ -1,9 +1,10 @@
+-- Sem chave estrangeira para auth.users (regra da plataforma); a exclusão de conta remove estas linhas explicitamente (privacy.functions.ts).
 -- Planos (Free / Start / Pro), consumo mensal de IA e eventos de cobrança.
 -- Aditivo: não altera nem apaga nada existente. Sem linha em `subscriptions` = Free.
 -- O usuário só LÊ o próprio plano e consumo; quem grava é o servidor (service_role), nunca o navegador.
 
 create table if not exists public.subscriptions (
-  user_id uuid primary key references auth.users(id) on delete cascade,
+  user_id uuid primary key,
   plan text not null default 'free' check (plan in ('free', 'start', 'pro')),
   status text not null default 'active' check (status in ('active', 'past_due', 'canceled')),
   current_period_start timestamptz,
@@ -20,7 +21,7 @@ create trigger subscriptions_updated before update on public.subscriptions for e
 
 create table if not exists public.ai_usage (
   id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references auth.users(id) on delete cascade,
+  user_id uuid not null,
   status text not null default 'reserved' check (status in ('reserved', 'completed')),
   conversation_id uuid,
   created_at timestamptz not null default now(),
@@ -36,7 +37,7 @@ create policy "Own ai usage select" on public.ai_usage for select to authenticat
 create table if not exists public.billing_events (
   provider text not null,
   event_id text not null,
-  user_id uuid references auth.users(id) on delete set null,
+  user_id uuid,
   event_type text not null,
   received_at timestamptz not null default now(),
   primary key (provider, event_id)

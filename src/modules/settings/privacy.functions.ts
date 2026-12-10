@@ -10,6 +10,8 @@ const OWNED: [string, string][] = [
   ['diagnostics', 'user_id'], ['action_plans', 'user_id'], ['action_plan_steps', 'user_id'], ['businesses', 'owner_id'], ['business_entries', 'user_id'],
   ['posts', 'author_id'], ['post_comments', 'author_id'], ['post_reactions', 'user_id'], ['events', 'author_id'], ['of_consents', 'user_id'],
 ];
+/** Tables that exist only after later migrations: skipped when missing, never allowed to break export or erasure. */
+const OPTIONAL_TABLES = ['category_budgets', 'subscriptions', 'ai_usage'];
 /** Provider identifiers and tokens never leave the server: only what the person can already see. */
 const CONNECTION_COLUMNS = 'id, provider, institution_name, status, last_sync_at, created_at';
 /** Delete children before parents; profiles last so community rows cascade cleanly. */
@@ -37,10 +39,12 @@ export const exportMyData = createServerFn({ method: 'POST' }).middleware([requi
     out[table] = all;
   }
   // Optional table (exists only after the budgets migration): a missing table must never break the export.
-  try {
-    const b = await db.from('category_budgets').select('*').eq('user_id', context.userId).limit(1000);
-    if (!b.error) out['category_budgets'] = b.data ?? [];
-  } catch { /* table not created yet */ }
+  for (const t of OPTIONAL_TABLES) {
+    try {
+      const b = await db.from(t).select('*').eq('user_id', context.userId).limit(2000);
+      if (!b.error) out[t] = b.data ?? [];
+    } catch { /* table not created yet */ }
+  }
   const c = await db.from('of_connections').select(CONNECTION_COLUMNS).eq('user_id', context.userId).limit(500);
   if (c.error) throw new Error('Não foi possível reunir suas conexões.');
   out['of_connections'] = c.data ?? [];
@@ -78,6 +82,12 @@ export const deleteMyAccount = createServerFn({ method: 'POST' })
       const r = await admin.from(table).delete().eq(col, uid);
       if (r.error) throw new Error('Não foi possível excluir todos os seus dados. Nada foi encerrado; tente de novo.');
     }
+    for (const t of OPTIONAL_TABLES) {
+      const r = (await admin.from(t).delete().eq('user_id', uid)) as { error: { code?: string; message?: string } | null };
+      if (r.error && !(r.error.code === '42P01' || r.error.code === 'PGRST205' || /does not exist|schema cache/i.test(r.error.message ?? ''))) throw new Error('Não foi possível excluir todos os seus dados. Nada foi encerrado; tente de novo.');
+    }
+    // Billing events keep only provider/event ids (no personal data); the link to the person is removed.
+    try { await (supabaseAdmin as unknown as { from: (t: string) => { update: (v: object) => { eq: (k: string, v: string) => Promise<unknown> } } }).from('billing_events').update({ user_id: null }).eq('user_id', uid); } catch { /* table not created yet */ }
     const prof = await admin.from('profiles').delete().eq('id', uid);
     if (prof.error) throw new Error('Não foi possível excluir seu perfil. Tente de novo.');
     // Audit rows are removed last: deleting the profile can itself write audit entries (business cascade).

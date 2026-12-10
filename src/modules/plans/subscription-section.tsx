@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ArrowLeft, Check, ChevronRight, Crown, Rocket, ShieldCheck, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { LegalLink } from "@/components/kallan/legal";
 import { useUserId } from "@/modules/auth/auth-context";
 import { cn } from "@/lib/utils";
 import friendsPhoto from "@/assets/plans/friends.jpg.asset.json";
@@ -120,7 +121,7 @@ function PlansScreen({ onClose }: { onClose: () => void }) {
         {q.isError && <p role="alert" className="mx-5 mt-5 text-sm text-destructive">Não foi possível carregar seu plano atual. Tente novamente mais tarde.</p>}
         <footer className="px-5 pt-5 text-center sm:px-8">
           <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="size-4 shrink-0" /> Open Finance completo em todos os planos.</p>
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Valores mensais. A contratação dos planos pagos ainda não está disponível.</p>
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Valores mensais. A contratação dos planos pagos ainda não está disponível.<br /><LegalLink doc="termos">Termos de uso</LegalLink> · <LegalLink doc="privacidade">Política de privacidade</LegalLink> · <LegalLink doc="ia">Sobre a Kallan IA</LegalLink></p>
         </footer>
         </div>
       </div>

@@ -47,3 +47,14 @@ Quando escolher o provedor (Asaas, lojas), basta um adaptador que traduza o payl
 | Relatório avançado | `advancedReport` (6 meses, taxa de poupança, tendência por categoria) |
 
 Todas as análises são verificadas no servidor (`requireFeature`) antes de calcular.
+
+## Cobrança nas lojas (importante)
+A política de pagamentos da Google Play exige que **assinaturas de serviços digitais dentro do app usem o sistema de cobrança da própria Play** (Google Play Billing), salvo programas específicos de cobrança alternativa/link externo por país, que exigem inscrição e têm regras próprias. Por isso o Asaas **não** deve ser usado para cobrar dentro do app publicado na Play (a mesma lógica vale para a App Store). Fonte: https://support.google.com/googleplay/android-developer/answer/9858738
+Caminho recomendado:
+- App na Play: Google Play Billing (no pacote TWA, via Digital Goods API) e o servidor recebe/valida as compras pela API do Google (notificações em tempo real do Play). Um adaptador traduz isso para o evento genérico de `/api/public/hooks/billing` (`provider: "google_play"`).
+- Cobrança fora das lojas (site): outro provedor pode ser usado, desde que o app das lojas não direcione o usuário para ele sem estar inscrito no programa correspondente.
+- Os termos já dizem que, nas lojas, a cobrança e o cancelamento são feitos pelo sistema da loja.
+- Confirme as regras vigentes e as taxas na Play Console antes de publicar; elas mudam.
+
+## Dados que você precisa informar antes de publicar (não inventei)
+Razão social/CNPJ do responsável pelo app, e-mail do encarregado (DPO) e canal de atendimento: a Política de privacidade da LGPD deve trazê-los. Peça revisão jurídica dos textos em `src/components/kallan/legal.tsx`.
