@@ -18,4 +18,4 @@ Busca de ofertas dentro do chat da Kallan IA. Sem tela nova, sem credencial nova
 
 ## Limitações
 - Depende de a conta OpenAI ter acesso ao `web_search` com o modelo configurado. Não foi testado com a API real.
-- Imagens só aparecem se a busca devolver `image_url` verificada.
+- Imagens: lidas do `og:image` da própria página da loja e só mantidas se o endereço responder como imagem; senão o card fica sem foto.

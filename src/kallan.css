@@ -1300,12 +1300,14 @@
     min-width: 0;
   }
   .k-prod-img {
-    width: 72px;
-    height: 72px;
+    width: 96px;
+    height: 96px;
     flex: none;
     object-fit: contain;
-    border-radius: 12px;
+    border-radius: 14px;
     background: #fff;
+    padding: 6px;
+    border: 1px solid var(--border);
   }
   .k-prod-body {
     display: grid;

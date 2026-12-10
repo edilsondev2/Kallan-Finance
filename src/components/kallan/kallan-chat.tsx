@@ -218,7 +218,7 @@ function ProductCards({ results }: { results: ProductResults }) {
     <div className="k-prods">
       {results.offers.map((o) => (
         <article key={o.url} className="k-prod">
-          {o.imageUrl ? <img src={o.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="k-prod-img" /> : null}
+          {o.imageUrl ? <img src={o.imageUrl} alt="" loading="lazy" referrerPolicy="no-referrer" className="k-prod-img" onError={(e) => { e.currentTarget.style.display = "none"; }} /> : null}
           <div className="k-prod-body">
             <b className="k-prod-name">{o.name}</b>
             <span className="k-prod-store">{o.store}</span>
