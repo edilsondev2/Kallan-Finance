@@ -8,7 +8,7 @@ import { toast } from "sonner";
 import { useUserId } from "@/modules/auth/auth-context";
 import { financeQueryOptions, selectFinanceData } from "@/modules/finance/queries";
 import { useHideValues, useMyProfile, useSettings } from "@/modules/settings/queries";
-import type { ProductResults } from "@/modules/intelligence/product-search";
+import { detectShoppingIntent, type ProductResults } from "@/modules/intelligence/product-search";
 import { buildReply, chartFor, SUGGESTIONS, type Act, type Block, type ChartItem, type MiniRow } from "@/modules/intelligence/chat-replies";
 import { firstName } from "@/lib/format";
 import { CategoryIcon, categoryColor } from "./category-icon";
@@ -392,13 +392,15 @@ function ChatOverlay({ messages, setMessages, convId, setConvId, nextId, origin,
           const chart = chartFor(q, { data: resolved?.data ?? null, mode: resolved?.mode ?? "empty", now: new Date(), hidden });
           if (chart) blocks = [...blocks, chart];
         } catch (e) {
-          const searchDown = e instanceof Error && e.message.startsWith("BUSCA_INDISPONIVEL:");
+          // A shopping question must never get the generic number-only reply: say what actually failed.
+          const shopping = detectShoppingIntent(q).search;
+          const searchDown = e instanceof Error && (e.message.startsWith("BUSCA_INDISPONIVEL:") || shopping);
           if (e instanceof Error && e.message.startsWith("LIMITE_IA:")) toast(`${e.message.slice(10).trim()} Respondendo só com os números do app.`);
           else if (e instanceof Error && /OpenAI|configurada/.test(e.message)) toast(`${e.message} Respondendo só com os números do app.`);
           // No key yet, no network or a limit: the local, number-only answer keeps the conversation going.
           // Search down: say so plainly (nothing was consumed) instead of a number-only reply that would not help.
           blocks = searchDown
-            ? [{ kind: "p", parts: [`${(e as Error).message.slice(19).trim()} Não vou chutar preços nem lojas.`] }]
+            ? [{ kind: "p", parts: [`${(e instanceof Error ? e.message.replace(/^(BUSCA_INDISPONIVEL|LIMITE_IA):/, "").trim() : "") || "Não consegui buscar ofertas agora."} Não vou chutar preços nem lojas.`] }]
             : buildReply(q, { data: resolved?.data ?? null, mode: resolved?.mode ?? "empty", now: new Date(), hidden, name, failed: finance.isError });
         }
         const wait = Math.max(0, 1500 - (Date.now() - started));
