@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { extractImageUrl, isPrivateHost, buildAnalysis, cacheKey, detectShoppingIntent, parseOffersJson, sanitizeOffers, totalCost } from "@/modules/intelligence/product-search";
+import { extractJsonLdImage, extractImageUrl, isPrivateHost, buildAnalysis, cacheKey, detectShoppingIntent, parseOffersJson, sanitizeOffers, totalCost } from "@/modules/intelligence/product-search";
 
 // Synthetic fixtures only: these are NOT real products, prices or stores. They exercise the rules, not the web.
 const SRC = ["https://loja-a.example/produto/1", "https://loja-b.example/p/2"];
@@ -33,10 +33,11 @@ describe("sanitizeOffers", () => {
     expect(o?.installments).toBeNull();
     expect(o?.imageUrl).toBeNull();
   });
-  it("accepts an image only if the search returned it", () => {
+  it("keeps an https image candidate (verified later by the server) and drops http/private ones", () => {
     const img = "https://cdn.example/a.jpg";
-    expect(sanitizeOffers([{ ...base, image_url: img }], SRC, [img])[0]?.imageUrl).toBe(img);
-    expect(sanitizeOffers([{ ...base, image_url: img }], SRC, [])[0]?.imageUrl).toBeNull();
+    expect(sanitizeOffers([{ ...base, image_url: img }], SRC)[0]?.imageUrl).toBe(img);
+    expect(sanitizeOffers([{ ...base, image_url: "http://cdn.example/a.jpg" }], SRC)[0]?.imageUrl).toBeNull();
+    expect(sanitizeOffers([{ ...base, image_url: "https://10.0.0.1/a.jpg" }], SRC)[0]?.imageUrl).toBeNull();
   });
   it("sorts by price, dedupes and caps at 5", () => {
     const many = Array.from({ length: 8 }, (_, i) => ({ ...base, price_brl: 3000 - i * 100, url: `https://loja-a.example/produto/${i}` }));
@@ -90,5 +91,13 @@ describe("product image", () => {
     expect(isPrivateHost("169.254.169.254")).toBe(true);
     expect(isPrivateHost("loja-a.example")).toBe(false);
     expect(extractImageUrl('<meta property="og:image" content="https://10.0.0.1/x.png">', page)).toBeNull();
+  });
+});
+
+describe("json-ld image", () => {
+  it("reads the Product image", () => {
+    const html = '<script type="application/ld+json">{"@type":"Product","image":["https://cdn.example/p.jpg"]}</script>';
+    expect(extractJsonLdImage(html, "https://loja-a.example/p")).toBe("https://cdn.example/p.jpg");
+    expect(extractJsonLdImage("<p>nada</p>", "https://loja-a.example/p")).toBeNull();
   });
 });
