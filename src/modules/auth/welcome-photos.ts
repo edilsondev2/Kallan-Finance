@@ -1,4 +1,4 @@
-import shopping from '@/assets/access-shopping.jpg.asset.json';
+import shopping from '@/assets/access-shopping-elegant.jpg.asset.json';
 import florist from '@/assets/access-florist.jpg.asset.json';
 import seaside from '@/assets/access-seaside.jpg.asset.json';
 
