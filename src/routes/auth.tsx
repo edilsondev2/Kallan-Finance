@@ -120,6 +120,16 @@ function AuthPage() {
 
   async function onGoogle() {
     setBusy(true);
+    // Own Supabase project (VITE_AUTH_PROVIDER=supabase): Google runs straight through Supabase Auth with the project's own Google credentials.
+    // Default (Lovable Cloud): Lovable's managed Google sign-in.
+    if (import.meta.env["VITE_AUTH_PROVIDER"] === "supabase") {
+      const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin + "/auth" } });
+      if (error) {
+        toast.error("Não foi possível entrar com o Google.");
+        setBusy(false);
+      }
+      return;
+    }
     const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin + "/auth" });
     if (result.error) {
       toast.error("Não foi possível entrar com o Google.");
