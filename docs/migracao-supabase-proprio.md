@@ -8,6 +8,19 @@ O banco novo (projeto `xplkarpcdjpaiwcctdbh`, região us-east-1) **já está pro
 - Endurecimento extra: funções internas sem acesso pela API, funções de papel/bloqueio só para usuário logado e só sobre si mesmo, `auth.uid()` otimizado em todas as políticas, índices nas chaves estrangeiras, `billing_events` fechada ao cliente.
 - Teste de isolamento no banco (2 usuários de teste, revertido): um não vê, não altera e não escreve em nome do outro; ninguém muda o próprio plano nem chama as funções de servidor.
 
+## Dados já trazidos do Lovable para o banco novo
+- **10 usuários** com os **mesmos IDs**, e-mails, nomes e identidades (5 e-mail, 5 Google), perfis e preferências. Os IDs iguais mantêm as conexões bancárias válidas.
+- **7 conexões do Open Finance** (as 2 de teste sandbox eram de um usuário já apagado e ficaram de fora). Elas entram com `last_sync_at` vazio, então a primeira sincronização depois da troca importa tudo: contas, cartões, faturas, investimentos e os ~4,3 mil lançamentos vêm do provedor, sem cópia manual.
+- **Senhas não foram copiadas** (hash de senha não deve passar por aqui). Os 5 usuários de e-mail entram por "Esqueci a senha". Os 5 do Google entram pelo Google, quando o Google estiver configurado no Supabase.
+- **Não copiados:** 7 conversas da IA (22 mensagens), 1 lançamento manual e 5 fotos de perfil (arquivos no armazenamento do Lovable). As fotos precisam ser enviadas de novo; o perfil já está sem foto para não ficar link quebrado.
+
+## Valores para a troca (públicos, podem ir no app)
+- `SUPABASE_URL` / `VITE_SUPABASE_URL`: `https://xplkarpcdjpaiwcctdbh.supabase.co`
+- `VITE_SUPABASE_PROJECT_ID`: `xplkarpcdjpaiwcctdbh`
+- `SUPABASE_PUBLISHABLE_KEY` / `VITE_SUPABASE_PUBLISHABLE_KEY`: `sb_publishable_Ws641r_wJ2ATrIMThMBdUQ_GnTWhJGp`
+- `VITE_AUTH_PROVIDER`: `supabase`
+- `SUPABASE_SERVICE_ROLE_KEY`: a chave **secreta** (Project Settings → API). Só em Secrets.
+
 ## O que falta (depende de você)
 1. **Chaves do projeto** (Supabase → Project Settings → API): URL, chave publicável (`sb_publishable_...`) e chave secreta de servidor (`sb_secret_...`). A secreta vai só em *Secrets* do ambiente do app, nunca no repositório nem no chat.
 2. **Variáveis do app**: `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SERVICE_ROLE_KEY`, `VITE_SUPABASE_URL`, `VITE_SUPABASE_PUBLISHABLE_KEY`, `VITE_SUPABASE_PROJECT_ID` e `VITE_AUTH_PROVIDER=supabase`.
