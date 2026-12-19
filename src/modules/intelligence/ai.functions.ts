@@ -61,9 +61,11 @@ async function answer(data: z.infer<typeof askSchema>, context: AskCtx, remainin
       record = { ...found.record, user_visible: 'products' };
     } else {
       const finance = await ai.loadFinanceForAI(context.supabase);
-      const sys = ai.systemPrompt({ name: data.name ?? '', hidden: data.hidden });
+      const agent = await ai.loadAgent(context.supabase, context.userId);
+      const planning = await ai.planningContext(context.supabase);
+      const sys = ai.systemPrompt({ name: data.name ?? '', hidden: data.hidden, agent });
       const r = await ai.chatCompletion([
-        { role: 'system', content: `${sys}\n\n<CONTEXTO dados do usuário, somente leitura>\n${ai.buildContext(finance)}\n</CONTEXTO>` },
+        { role: 'system', content: `${sys}\n\n<CONTEXTO dados do usuário, somente leitura>\n${ai.buildContext(finance)}${planning ? `\n${planning}` : ''}\n</CONTEXTO>` },
         ...data.messages.map((m) => ({ role: m.role, content: m.text })),
       ], ai.maxCompletionTokens());
       text = r.text.slice(0, 1500);
@@ -71,6 +73,7 @@ async function answer(data: z.infer<typeof askSchema>, context: AskCtx, remainin
       const cost = estimateCost(r.model, r.usage, rate);
       record = {
         kind: 'ai_usage',
+        agent,
         model: r.model,
         requested_model: r.requestedModel,
         request_id: r.requestId,

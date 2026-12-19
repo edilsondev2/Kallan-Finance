@@ -1,4 +1,4 @@
-import { Briefcase, ChartNoAxesCombined, Home, Landmark, Receipt, Sparkles, Target, UserRound, Users } from "lucide-react";
+import { Briefcase, ChartNoAxesCombined, FolderKanban, Gift, Home, Landmark, Plug, Receipt, Sparkles, Target, UserRound, Users } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 export type NavItem = { to: string; label: string; icon: LucideIcon };
@@ -14,8 +14,11 @@ export const PRIMARY_NAV: NavItem[] = [
 
 /** Secondary areas, shown in the desktop sidebar. */
 export const MORE_NAV: NavItem[] = [
+  { to: "/desejos", label: "Desejos", icon: Gift },
+  { to: "/projetos", label: "Projetos", icon: FolderKanban },
   { to: "/inteligencia", label: "Diagnósticos", icon: Sparkles },
   { to: "/negocios", label: "Negócios", icon: Briefcase },
   { to: "/comunidade", label: "Comunidade", icon: Users },
   { to: "/open-finance", label: "Open Finance", icon: Landmark },
+  { to: "/integracoes", label: "Integrações", icon: Plug },
 ];

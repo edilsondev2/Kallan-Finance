@@ -21,6 +21,9 @@ import { Route as AuthenticatedAppConfiguracoesRouteImport } from './routes/_aut
 import { Route as AuthenticatedAppInicioRouteImport } from './routes/_authenticated/_app/inicio'
 import { Route as AuthenticatedAppInteligenciaRouteImport } from './routes/_authenticated/_app/inteligencia'
 import { Route as AuthenticatedAppMetasRouteImport } from './routes/_authenticated/_app/metas'
+import { Route as AuthenticatedAppDesejosRouteImport } from './routes/_authenticated/_app/desejos'
+import { Route as AuthenticatedAppProjetosRouteImport } from './routes/_authenticated/_app/projetos'
+import { Route as AuthenticatedAppIntegracoesRouteImport } from './routes/_authenticated/_app/integracoes'
 import { Route as AuthenticatedAppMovimentacoesRouteImport } from './routes/_authenticated/_app/movimentacoes'
 import { Route as AuthenticatedAppNegociosRouteImport } from './routes/_authenticated/_app/negocios'
 import { Route as AuthenticatedAppNotificacoesRouteImport } from './routes/_authenticated/_app/notificacoes'
@@ -91,6 +94,21 @@ const AuthenticatedAppMetasRoute = AuthenticatedAppMetasRouteImport.update({
   path: '/metas',
   getParentRoute: () => AuthenticatedAppRouteRoute,
 } as any)
+const AuthenticatedAppDesejosRoute = AuthenticatedAppDesejosRouteImport.update({
+  id: '/desejos',
+  path: '/desejos',
+  getParentRoute: () => AuthenticatedAppRouteRoute,
+} as any)
+const AuthenticatedAppProjetosRoute = AuthenticatedAppProjetosRouteImport.update({
+  id: '/projetos',
+  path: '/projetos',
+  getParentRoute: () => AuthenticatedAppRouteRoute,
+} as any)
+const AuthenticatedAppIntegracoesRoute = AuthenticatedAppIntegracoesRouteImport.update({
+  id: '/integracoes',
+  path: '/integracoes',
+  getParentRoute: () => AuthenticatedAppRouteRoute,
+} as any)
 const AuthenticatedAppMovimentacoesRoute =
   AuthenticatedAppMovimentacoesRouteImport.update({
     id: '/movimentacoes',
@@ -143,6 +161,9 @@ export interface FileRoutesByFullPath {
   '/inicio': typeof AuthenticatedAppInicioRoute
   '/inteligencia': typeof AuthenticatedAppInteligenciaRoute
   '/metas': typeof AuthenticatedAppMetasRoute
+  '/desejos': typeof AuthenticatedAppDesejosRoute
+  '/projetos': typeof AuthenticatedAppProjetosRoute
+  '/integracoes': typeof AuthenticatedAppIntegracoesRoute
   '/movimentacoes': typeof AuthenticatedAppMovimentacoesRoute
   '/negocios': typeof AuthenticatedAppNegociosRoute
   '/notificacoes': typeof AuthenticatedAppNotificacoesRoute
@@ -162,6 +183,9 @@ export interface FileRoutesByTo {
   '/inicio': typeof AuthenticatedAppInicioRoute
   '/inteligencia': typeof AuthenticatedAppInteligenciaRoute
   '/metas': typeof AuthenticatedAppMetasRoute
+  '/desejos': typeof AuthenticatedAppDesejosRoute
+  '/projetos': typeof AuthenticatedAppProjetosRoute
+  '/integracoes': typeof AuthenticatedAppIntegracoesRoute
   '/movimentacoes': typeof AuthenticatedAppMovimentacoesRoute
   '/negocios': typeof AuthenticatedAppNegociosRoute
   '/notificacoes': typeof AuthenticatedAppNotificacoesRoute
@@ -184,6 +208,9 @@ export interface FileRoutesById {
   '/_authenticated/_app/inicio': typeof AuthenticatedAppInicioRoute
   '/_authenticated/_app/inteligencia': typeof AuthenticatedAppInteligenciaRoute
   '/_authenticated/_app/metas': typeof AuthenticatedAppMetasRoute
+  '/_authenticated/_app/desejos': typeof AuthenticatedAppDesejosRoute
+  '/_authenticated/_app/projetos': typeof AuthenticatedAppProjetosRoute
+  '/_authenticated/_app/integracoes': typeof AuthenticatedAppIntegracoesRoute
   '/_authenticated/_app/movimentacoes': typeof AuthenticatedAppMovimentacoesRoute
   '/_authenticated/_app/negocios': typeof AuthenticatedAppNegociosRoute
   '/_authenticated/_app/notificacoes': typeof AuthenticatedAppNotificacoesRoute
@@ -205,6 +232,9 @@ export interface FileRouteTypes {
     | '/inicio'
     | '/inteligencia'
     | '/metas'
+    | '/desejos'
+    | '/projetos'
+    | '/integracoes'
     | '/movimentacoes'
     | '/negocios'
     | '/notificacoes'
@@ -224,6 +254,9 @@ export interface FileRouteTypes {
     | '/inicio'
     | '/inteligencia'
     | '/metas'
+    | '/desejos'
+    | '/projetos'
+    | '/integracoes'
     | '/movimentacoes'
     | '/negocios'
     | '/notificacoes'
@@ -245,6 +278,9 @@ export interface FileRouteTypes {
     | '/_authenticated/_app/inicio'
     | '/_authenticated/_app/inteligencia'
     | '/_authenticated/_app/metas'
+    | '/_authenticated/_app/desejos'
+    | '/_authenticated/_app/projetos'
+    | '/_authenticated/_app/integracoes'
     | '/_authenticated/_app/movimentacoes'
     | '/_authenticated/_app/negocios'
     | '/_authenticated/_app/notificacoes'
@@ -349,6 +385,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedAppMetasRouteImport
       parentRoute: typeof AuthenticatedAppRouteRoute
     }
+    '/_authenticated/_app/desejos': {
+      id: '/_authenticated/_app/desejos'
+      path: '/desejos'
+      fullPath: '/desejos'
+      preLoaderRoute: typeof AuthenticatedAppDesejosRouteImport
+      parentRoute: typeof AuthenticatedAppRouteRoute
+    }
+    '/_authenticated/_app/projetos': {
+      id: '/_authenticated/_app/projetos'
+      path: '/projetos'
+      fullPath: '/projetos'
+      preLoaderRoute: typeof AuthenticatedAppProjetosRouteImport
+      parentRoute: typeof AuthenticatedAppRouteRoute
+    }
+    '/_authenticated/_app/integracoes': {
+      id: '/_authenticated/_app/integracoes'
+      path: '/integracoes'
+      fullPath: '/integracoes'
+      preLoaderRoute: typeof AuthenticatedAppIntegracoesRouteImport
+      parentRoute: typeof AuthenticatedAppRouteRoute
+    }
     '/_authenticated/_app/movimentacoes': {
       id: '/_authenticated/_app/movimentacoes'
       path: '/movimentacoes'
@@ -408,6 +465,9 @@ interface AuthenticatedAppRouteRouteChildren {
   AuthenticatedAppInicioRoute: typeof AuthenticatedAppInicioRoute
   AuthenticatedAppInteligenciaRoute: typeof AuthenticatedAppInteligenciaRoute
   AuthenticatedAppMetasRoute: typeof AuthenticatedAppMetasRoute
+  AuthenticatedAppDesejosRoute: typeof AuthenticatedAppDesejosRoute
+  AuthenticatedAppProjetosRoute: typeof AuthenticatedAppProjetosRoute
+  AuthenticatedAppIntegracoesRoute: typeof AuthenticatedAppIntegracoesRoute
   AuthenticatedAppMovimentacoesRoute: typeof AuthenticatedAppMovimentacoesRoute
   AuthenticatedAppNegociosRoute: typeof AuthenticatedAppNegociosRoute
   AuthenticatedAppNotificacoesRoute: typeof AuthenticatedAppNotificacoesRoute
@@ -422,6 +482,9 @@ const AuthenticatedAppRouteRouteChildren: AuthenticatedAppRouteRouteChildren = {
   AuthenticatedAppInicioRoute: AuthenticatedAppInicioRoute,
   AuthenticatedAppInteligenciaRoute: AuthenticatedAppInteligenciaRoute,
   AuthenticatedAppMetasRoute: AuthenticatedAppMetasRoute,
+  AuthenticatedAppDesejosRoute: AuthenticatedAppDesejosRoute,
+  AuthenticatedAppProjetosRoute: AuthenticatedAppProjetosRoute,
+  AuthenticatedAppIntegracoesRoute: AuthenticatedAppIntegracoesRoute,
   AuthenticatedAppMovimentacoesRoute: AuthenticatedAppMovimentacoesRoute,
   AuthenticatedAppNegociosRoute: AuthenticatedAppNegociosRoute,
   AuthenticatedAppNotificacoesRoute: AuthenticatedAppNotificacoesRoute,

@@ -11,7 +11,7 @@ const OWNED: [string, string][] = [
   ['posts', 'author_id'], ['post_comments', 'author_id'], ['post_reactions', 'user_id'], ['events', 'author_id'], ['of_consents', 'user_id'],
 ];
 /** Tables that exist only after later migrations: skipped when missing, never allowed to break export or erasure. */
-const OPTIONAL_TABLES = ['category_budgets', 'subscriptions', 'ai_usage'];
+const OPTIONAL_TABLES = ['category_budgets', 'subscriptions', 'ai_usage', 'project_steps', 'projects', 'wishes'];
 /** Provider identifiers and tokens never leave the server: only what the person can already see. */
 const CONNECTION_COLUMNS = 'id, provider, institution_name, status, last_sync_at, created_at';
 /** Delete children before parents; profiles last so community rows cascade cleanly. */
