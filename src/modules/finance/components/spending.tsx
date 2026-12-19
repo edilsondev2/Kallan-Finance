@@ -15,7 +15,7 @@ import { formatBRL, formatDate, formatPercent, parseLocalDate, toNumber } from "
 import { useHideValues } from "@/modules/settings/queries";
 import { useBudgets, useSetBudget } from "../budgets";
 import { useFinanceData } from "../queries";
-import { categoryBreakdown, countsAsFlow, financialPosition, monthKeyOf, monthSummary, prevMonth, relativeChange, type CategorySlice, type MonthKey } from "../calculations";
+import { categoryBreakdown, countsAsFlow, financialPosition, isSettledCardBill, monthKeyOf, monthSummary, prevMonth, relativeChange, type CategorySlice, type MonthKey } from "../calculations";
 import type { FinanceData, Transaction } from "../types";
 import { FinanceEditor } from "./editor";
 import { Transactions, type TransactionFilters } from "./transactions";
@@ -167,9 +167,7 @@ function CategoriesTab({ data, onOpenCategory }: { data: FinanceData; onOpenCate
                         </div>
                         <span>{used >= 1 ? `Passou ${brl(c.total - limit)} do limite de ${brl(limit)}` : `${brl(limit - c.total)} restantes de ${brl(limit)}`}</span>
                       </>
-                    ) : (
-                      <span>Sem limite definido</span>
-                    )}
+                    ) : null}
                     <button type="button" className="k-cat-edit" onClick={() => setEditing(c)}><Pencil /> {limit ? "Editar" : "Definir limite"}</button>
                   </div>
                 )}
@@ -235,7 +233,7 @@ function BudgetDialog({ slice, current, onClose }: { slice: CategorySlice | null
 const CARD_TINTS = ["linear-gradient(135deg,#2dd4bf,#0f766e)", "linear-gradient(135deg,#a78bfa,#6d28d9)", "linear-gradient(135deg,#60a5fa,#1d4ed8)"];
 
 function RecentRow({ tx }: { tx: Transaction }) {
-  const cat = tx.type === "transfer" ? "Transferência" : tx.direction === "in" ? "Entrada" : "Saída";
+  const cat = isSettledCardBill(tx) ? "Pagamento de fatura" : tx.type === "transfer" ? "Transferência" : tx.direction === "in" ? "Entrada" : "Saída";
   return (
     <div className="k-rec-row">
       <TxLogo

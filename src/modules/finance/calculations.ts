@@ -35,6 +35,29 @@ export function countsAsFlow(tx: Pick<Transaction, "type"> & Partial<Pick<Transa
   return true;
 }
 
+const CARD_BILL_PAYMENT = /pag(amento|to)?.*fatura|fatura.*cart/i;
+
+/** A bank debit that pays a credit card bill (imported from Open Finance). */
+function looksLikeCardBillPayment(tx: Pick<Transaction, "type" | "source" | "direction" | "account_id" | "description">): boolean {
+  return tx.source === "open_finance" && tx.type === "payment" && tx.direction === "out" && !!tx.account_id && CARD_BILL_PAYMENT.test(tx.description);
+}
+
+/**
+ * Paying a card bill moves money you already counted when you made each purchase on the card. When the card itself is
+ * connected (its purchases are in the list), that payment is shown as a transfer so spending is not counted twice.
+ * Without a connected card the payment stays an expense: it is then the only record of that spending. In memory only; nothing is saved.
+ */
+export function settleCardBillPayments<T extends { transactions: Transaction[]; cards: { source?: string | null }[] }>(d: T): T {
+  const cardsConnected = d.cards.some((c) => c.source === "open_finance") && d.transactions.some((t) => t.source === "open_finance" && t.type === "card_purchase");
+  if (!cardsConnected) return d;
+  return { ...d, transactions: d.transactions.map((t) => (looksLikeCardBillPayment(t) ? { ...t, type: "transfer" as const } : t)) };
+}
+
+/** True for a bill payment that was set aside by settleCardBillPayments (for labelling in the screens). */
+export function isSettledCardBill(tx: Pick<Transaction, "type" | "source" | "direction" | "account_id" | "description">): boolean {
+  return tx.type === "transfer" && tx.source === "open_finance" && tx.direction === "out" && !!tx.account_id && CARD_BILL_PAYMENT.test(tx.description);
+}
+
 export type MonthSummary = { income: number; expenses: number; result: number; count: number };
 
 export function monthSummary(transactions: Transaction[], k: MonthKey): MonthSummary {

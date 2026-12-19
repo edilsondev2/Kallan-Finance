@@ -1,5 +1,5 @@
 import { TxLogo } from "@/components/kallan/tx-logo";
-import { useEffect, useMemo, type CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowDownRight, ArrowUpRight, Bell, ChevronRight, Eye, EyeOff, Landmark, Plus, Sparkles, Target } from "lucide-react";
 import { Page } from "@/components/kallan/page";
@@ -123,6 +123,7 @@ export function Overview() {
     });
   }, []);
   const { data, mode, isLoading, isError, refetch } = useFinanceData();
+  const [spendView, setSpendView] = useState<"current" | "previous">("current");
   const { data: profile } = useMyProfile();
   const { data: unread = 0 } = useUnreadCount();
   const [hidden, toggleHidden] = useHideValues();
@@ -149,14 +150,18 @@ export function Overview() {
       quality: dataQuality(data),
       variation: cashVariation(data.snapshots, data.accounts, 30, now),
       bills: upcomingInvoices(data, now),
-      spent: spentSoFar(data.transactions, now),
     };
   }, [data]);
 
   if (isError) return <Page><ErrorState onRetry={refetch} /></Page>;
   if (isLoading || !data || !derived) return <Page><LoadingCards /></Page>;
 
-  const { now, ref, recent, position, month, insights, quality, variation, bills, spent } = derived;
+  const { now, ref, recent, position, month, insights, quality, variation, bills } = derived;
+  // "Mês anterior" looks at the whole previous month, against the month before it.
+  const anchor = spendView === "current" ? now : new Date(now.getFullYear(), now.getMonth(), 0, 12);
+  const spent = spentSoFar(data.transactions, anchor);
+  const anchorPrev = new Date(anchor.getFullYear(), anchor.getMonth() - 1, 1);
+  const monthName = (d: Date) => d.toLocaleDateString("pt-BR", { month: "long" });
   const goals = data.goals.filter((g) => g.status === "active");
   const catById = new Map(data.categories.map((c) => [c.id, c]));
 
@@ -248,18 +253,24 @@ export function Overview() {
       </div>
 
       <section style={enter(2)} className="k-spend">
-        <div className="k-sec"><h2>Gastos de {monthLabel(now)}</h2></div>
+        <div className="k-sec">
+          <h2>Gastos de {monthName(anchor).replace(/^./, (c) => c.toUpperCase())}</h2>
+          <div className="k-mseg" role="group" aria-label="Período dos gastos">
+            <button type="button" aria-pressed={spendView === "current"} onClick={() => setSpendView("current")}>Este mês</button>
+            <button type="button" aria-pressed={spendView === "previous"} onClick={() => setSpendView("previous")}>Mês anterior</button>
+          </div>
+        </div>
         <div className="k-spend-top">
           <Money value={spent.current} count className="k-spend-big" />
           <small>
             {spent.previousSame > 0
-              ? `${spent.current >= spent.previousSame ? "+" : "−"}${formatPercent(Math.abs((spent.current - spent.previousSame) / spent.previousSame))} em relação ao mesmo período do mês passado`
-              : "Sem gastos no mesmo período do mês passado para comparar"}
+              ? `${spent.current >= spent.previousSame ? "+" : "−"}${formatPercent(Math.abs((spent.current - spent.previousSame) / spent.previousSame))} em relação ${spendView === "current" ? "ao mesmo período do mês passado" : `a ${monthName(anchorPrev)}`}`
+              : spendView === "current" ? "Sem gastos no mesmo período do mês passado para comparar" : `Sem gastos em ${monthName(anchorPrev)} para comparar`}
           </small>
         </div>
-        <SpendLine transactions={data.transactions} now={now} />
+        <SpendLine transactions={data.transactions} now={anchor} />
         <div className="k-spl-days"><span>1</span><span>{Math.ceil(spent.days / 2)}</span><span>{spent.days}</span></div>
-        <div className="k-spl-legend"><span><i className="cur" /> Este mês</span><span><i className="prev" /> Mês passado</span></div>
+        <div className="k-spl-legend"><span><i className="cur" /> {spendView === "current" ? "Este mês" : monthName(anchor)}</span><span><i className="prev" /> {spendView === "current" ? "Mês passado" : monthName(anchorPrev)}</span></div>
         <Link to="/movimentacoes" search={{ tab: "categorias" }} className="k-spend-link">Ver gastos por categoria <ChevronRight /></Link>
       </section>
 
