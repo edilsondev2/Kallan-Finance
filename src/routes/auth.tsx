@@ -41,6 +41,14 @@ const nameSchema = z.string().trim().min(2, "Digite seu nome").max(80, "Nome mui
 
 type View = "entrar" | "criar" | "recuperar" | "verifique";
 
+function AppleIcon() {
+  return (
+    <svg viewBox="0 0 24 24" className="size-5" fill="currentColor" aria-hidden="true">
+      <path d="M16.37 12.62c-.03-2.72 2.22-4.03 2.32-4.09-1.26-1.85-3.23-2.1-3.93-2.13-1.67-.17-3.26.98-4.11.98-.85 0-2.15-.96-3.54-.93-1.82.03-3.5 1.06-4.44 2.69-1.89 3.28-.48 8.14 1.36 10.8.9 1.3 1.97 2.76 3.38 2.71 1.36-.05 1.87-.88 3.51-.88 1.64 0 2.1.88 3.54.85 1.46-.02 2.39-1.33 3.28-2.64 1.03-1.51 1.46-2.97 1.48-3.05-.03-.01-2.84-1.09-2.85-4.31ZM13.68 4.6c.75-.91 1.25-2.17 1.11-3.43-1.08.04-2.38.72-3.15 1.62-.69.8-1.3 2.08-1.14 3.31 1.2.09 2.43-.61 3.18-1.5Z" />
+    </svg>
+  );
+}
+
 function GoogleIcon() {
   return (
     <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" aria-hidden="true" className="size-[18px]">
@@ -118,21 +126,22 @@ function AuthPage() {
     }
   }
 
-  async function onGoogle() {
+  async function onSocial(provider: "google" | "apple") {
+    const label = provider === "google" ? "o Google" : "a Apple";
     setBusy(true);
-    // Own Supabase project (VITE_AUTH_PROVIDER=supabase): Google runs straight through Supabase Auth with the project's own Google credentials.
-    // Default (Lovable Cloud): Lovable's managed Google sign-in.
+    // Own Supabase project (VITE_AUTH_PROVIDER=supabase): sign-in runs straight through Supabase Auth with the project's own provider credentials.
+    // Default (Lovable Cloud): Lovable's managed sign-in.
     if (import.meta.env["VITE_AUTH_PROVIDER"] === "supabase") {
-      const { error } = await supabase.auth.signInWithOAuth({ provider: "google", options: { redirectTo: window.location.origin + "/auth" } });
+      const { error } = await supabase.auth.signInWithOAuth({ provider, options: { redirectTo: window.location.origin + "/auth" } });
       if (error) {
-        toast.error("Não foi possível entrar com o Google.");
+        toast.error(`Não foi possível entrar com ${label}.`);
         setBusy(false);
       }
       return;
     }
-    const result = await lovable.auth.signInWithOAuth("google", { redirect_uri: window.location.origin + "/auth" });
+    const result = await lovable.auth.signInWithOAuth(provider, { redirect_uri: window.location.origin + "/auth" });
     if (result.error) {
-      toast.error("Não foi possível entrar com o Google.");
+      toast.error(`Não foi possível entrar com ${label}.`);
       setBusy(false);
       return;
     }
@@ -270,9 +279,14 @@ function AuthPage() {
                     <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground">
                       <span className="h-px flex-1 bg-border" /> ou <span className="h-px flex-1 bg-border" />
                     </div>
-                    <Button type="button" variant="secondary" size="lg" className="w-full" onClick={onGoogle} disabled={busy}>
-                      <GoogleIcon /> Continuar com Google
-                    </Button>
+                    <div className="space-y-3">
+                      <Button type="button" variant="secondary" size="lg" className="w-full" onClick={() => onSocial("google")} disabled={busy}>
+                        <GoogleIcon /> Continuar com Google
+                      </Button>
+                      <Button type="button" variant="secondary" size="lg" className="w-full" onClick={() => onSocial("apple")} disabled={busy}>
+                        <AppleIcon /> Continuar com Apple
+                      </Button>
+                    </div>
                   </>
                 )}
               </div>

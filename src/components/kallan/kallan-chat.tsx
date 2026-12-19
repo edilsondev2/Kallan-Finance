@@ -2,7 +2,7 @@ import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, u
 import { LegalLink } from "@/components/kallan/legal";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUp, Briefcase, Check, ChevronRight, Clock, Landmark, Mic, Plus, Receipt, Settings, Sparkles, Square, Users, X } from "lucide-react";
+import { ArrowUp, Briefcase, Check, ChevronRight, Clock, FolderKanban, Gift, Landmark, Mic, Plug, Plus, Receipt, Settings, Sparkles, Square, Users, X } from "lucide-react";
 import { useSpeechInput, type SpeechError } from "@/lib/use-speech-input";
 import { toast } from "sonner";
 import { useUserId } from "@/modules/auth/auth-context";
@@ -183,6 +183,9 @@ const APP_SCREENS: Record<string, { to: string; search?: Record<string, string> 
   extrato: { to: "/movimentacoes", search: { tab: "extrato" } },
   patrimonio: { to: "/carteira" },
   metas: { to: "/metas" },
+  desejos: { to: "/desejos" },
+  projetos: { to: "/projetos" },
+  integracoes: { to: "/integracoes" },
   perfil: { to: "/perfil" },
   conexoes: { to: "/open-finance" },
   notificacoes: { to: "/notificacoes" },
@@ -652,6 +655,21 @@ function ChatOverlay({ messages, setMessages, convId, setConvId, nextId, origin,
                 <Link to="/open-finance" className="k-row" onClick={onClose}>
                   <span className="k-tile"><Landmark /></span>
                   <span className="grow"><b>Conectar instituição</b><small>Traga outro banco para o app</small></span>
+                  <ChevronRight />
+                </Link>
+                <Link to="/desejos" className="k-row" onClick={onClose}>
+                  <span className="k-tile"><Gift /></span>
+                  <span className="grow"><b>Desejos</b><small>Compras e objetivos que você quer conquistar</small></span>
+                  <ChevronRight />
+                </Link>
+                <Link to="/projetos" className="k-row" onClick={onClose}>
+                  <span className="k-tile"><FolderKanban /></span>
+                  <span className="grow"><b>Projetos</b><small>Viagens, veículo, negócio: valor, prazo e etapas</small></span>
+                  <ChevronRight />
+                </Link>
+                <Link to="/integracoes" className="k-row" onClick={onClose}>
+                  <span className="k-tile"><Plug /></span>
+                  <span className="grow"><b>Integrações</b><small>WhatsApp, Gmail e outros (em breve)</small></span>
                   <ChevronRight />
                 </Link>
                 <Link to="/negocios" className="k-row" onClick={onClose}>
