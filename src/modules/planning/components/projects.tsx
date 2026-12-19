@@ -15,6 +15,7 @@ import { formatDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useUserId } from '@/modules/auth/auth-context';
 import { PROJECT_KIND_LABEL, isOverdue, monthlyNeeded, ratio, remaining, stepsSummary, type Project, type ProjectStep } from '../planning';
+import { NOT_READY } from '../planning';
 import { deleteProject, deleteStep, saveProject, saveStep, setProjectStatus, toggleStep } from '../planning.functions';
 import { projectsOptions } from '../queries';
 import { ConfirmDelete, FormDialog } from './dialogs';
@@ -142,7 +143,7 @@ export function ProjectsPage() {
     <Page>
       <PageHeader title="Projetos" eyebrow="Objetivos maiores" description="Viagens, um carro, abrir um negócio: organize valor, prazo e etapas em um só lugar."
         actions={<ProjectForm><Button><Plus /> Novo projeto</Button></ProjectForm>} />
-      {q.isPending ? <LoadingCards count={2} /> : q.isError ? <ErrorState onRetry={() => void q.refetch()} /> : !grouped.list.length ? (
+      {q.isPending ? <LoadingCards count={2} /> : q.isError ? (q.error instanceof Error && q.error.message.includes(NOT_READY) ? <EmptyState icon={FolderKanban} title="Em ativação" description="Este recurso ainda está sendo ativado na sua conta. Volte em breve." /> : <ErrorState onRetry={() => void q.refetch()} />) : !grouped.list.length ? (
         <EmptyState icon={FolderKanban} title="Qual é o seu próximo grande projeto?" description="Uma viagem, a compra de um veículo, a abertura de um negócio. Comece pelo valor e pelo prazo." action={<ProjectForm><Button><Plus /> Criar projeto</Button></ProjectForm>} />
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">{grouped.list.map((p) => <ProjectCard key={p.id} p={p} steps={grouped.byProject.get(p.id) ?? []} />)}</div>

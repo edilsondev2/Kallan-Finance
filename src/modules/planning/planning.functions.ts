@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { z } from 'zod';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
-import { projectInputSchema, progressInputSchema, stepInputSchema, wishInputSchema, type Project, type ProjectStep, type Wish } from './planning';
+import { NOT_READY, isMissingSchema, projectInputSchema, progressInputSchema, stepInputSchema, wishInputSchema, type Project, type ProjectStep, type Wish } from './planning';
 import { AGENT_IDS, type AgentId } from '@/modules/intelligence/agents';
 
 /**
@@ -17,12 +17,15 @@ const num = <T extends Record<string, unknown>>(row: T, keys: string[]): T => {
   for (const k of keys) if (out[k] !== null && out[k] !== undefined) out[k] = Number(out[k]);
   return out as T;
 };
-const fail = (what: string): never => { throw new Error(`Não foi possível ${what}. Tente novamente.`); };
+const fail = (what: string, err?: { code?: string; message?: string } | null): never => {
+  if (isMissingSchema(err)) throw new Error(NOT_READY);
+  throw new Error(`Não foi possível ${what}. Tente novamente.`);
+};
 const idOnly = z.object({ id: z.string().uuid() });
 
 export const listWishes = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }): Promise<Wish[]> => {
   const { data, error } = await db(context).from('wishes').select('*').eq('user_id', context.userId).order('created_at', { ascending: true }).limit(500);
-  if (error) return fail('carregar sua lista de desejos');
+  if (error) return fail('carregar sua lista de desejos', error);
   return (data ?? []).map((r) => num(r as Wish, ['estimated_amount', 'saved_amount']));
 });
 
@@ -34,7 +37,7 @@ export const saveWish = createServerFn({ method: 'POST' }).middleware([requireSu
     ? db(context).from('wishes').update(row).eq('id', id).eq('user_id', context.userId)
     : db(context).from('wishes').insert({ ...row, user_id: context.userId });
   const { error } = await q.select('id').single();
-  if (error) return fail('salvar o desejo');
+  if (error) return fail('salvar o desejo', error);
   return { ok: true as const };
 });
 
@@ -56,7 +59,7 @@ export const listProjects = createServerFn({ method: 'GET' }).middleware([requir
     db(context).from('projects').select('*').eq('user_id', context.userId).order('created_at', { ascending: true }).limit(200),
     db(context).from('project_steps').select('*').eq('user_id', context.userId).order('created_at', { ascending: true }).limit(2000),
   ]);
-  if (p.error || s.error) return fail('carregar seus projetos');
+  if (p.error || s.error) return fail('carregar seus projetos', p.error ?? s.error);
   return {
     projects: (p.data ?? []).map((r) => num(r as Project, ['target_amount', 'saved_amount'])),
     steps: (s.data ?? []).map((r) => num(r as ProjectStep, ['amount'])),
@@ -70,7 +73,7 @@ export const saveProject = createServerFn({ method: 'POST' }).middleware([requir
     ? db(context).from('projects').update(fields).eq('id', id).eq('user_id', context.userId)
     : db(context).from('projects').insert({ ...fields, user_id: context.userId });
   const { error } = await q.select('id').single();
-  if (error) return fail('salvar o projeto');
+  if (error) return fail('salvar o projeto', error);
   return { ok: true as const };
 });
 
@@ -97,7 +100,7 @@ export const saveStep = createServerFn({ method: 'POST' }).middleware([requireSu
     ? db(context).from('project_steps').update(fields).eq('id', id).eq('user_id', context.userId).eq('project_id', project_id)
     : db(context).from('project_steps').insert({ ...fields, project_id, user_id: context.userId });
   const { error } = await q.select('id').single();
-  if (error) return fail('salvar a etapa');
+  if (error) return fail('salvar a etapa', error);
   return { ok: true as const };
 });
 
@@ -135,6 +138,6 @@ export const getAgent = createServerFn({ method: 'GET' }).middleware([requireSup
 export const setAgent = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((d: unknown) => z.object({ agent: z.enum(AGENT_IDS) }).parse(d)).handler(async ({ data, context }) => {
     const { error } = await db(context).from('user_settings').update({ ai_agent: data.agent }).eq('user_id', context.userId).select('user_id').single();
-    if (error) return fail('salvar o estilo do assistente');
+    if (error) return fail('salvar o estilo do assistente', error);
     return { ok: true as const, agent: data.agent };
   });

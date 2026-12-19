@@ -16,7 +16,7 @@ export function AgentPicker() {
   const save = useMutation({
     mutationFn: (agent: AgentId) => setAgent({ data: { agent } }),
     onMutate: async (agent) => { await qc.cancelQueries({ queryKey: ['ai-agent', userId] }); const prev = qc.getQueryData<AgentId>(['ai-agent', userId]); qc.setQueryData(['ai-agent', userId], agent); return { prev }; },
-    onError: (_e, _a, ctx) => { qc.setQueryData(['ai-agent', userId], ctx?.prev ?? 'kallan'); toast.error('Não foi possível salvar o estilo do assistente.'); },
+    onError: (e, _a, ctx) => { qc.setQueryData(['ai-agent', userId], ctx?.prev ?? 'kallan'); toast.error(e instanceof Error && e.message.includes('RECURSO_NAO_ATIVADO') ? 'Os estilos do assistente ainda estão sendo ativados na sua conta.' : 'Não foi possível salvar o estilo do assistente.'); },
     onSettled: () => void qc.invalidateQueries({ queryKey: ['ai-agent', userId] }),
   });
   return (

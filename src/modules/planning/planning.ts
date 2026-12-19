@@ -124,3 +124,11 @@ export function isOverdue(date: string | null, today = new Date()): boolean {
   const t = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
   return date < t;
 }
+
+/** Marker thrown by the server when the planning tables are not in the database this app is connected to (yet). */
+export const NOT_READY = 'RECURSO_NAO_ATIVADO';
+/** True for Postgres/PostgREST "table or column does not exist" errors. */
+export function isMissingSchema(err: { code?: string | undefined; message?: string | undefined } | null | undefined): boolean {
+  if (!err) return false;
+  return err.code === '42P01' || err.code === '42703' || err.code === 'PGRST205' || err.code === 'PGRST204' || /does not exist|schema cache/i.test(err.message ?? '');
+}

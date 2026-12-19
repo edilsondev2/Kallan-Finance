@@ -147,3 +147,14 @@ describe("integrações", () => {
     for (const i of INTEGRATIONS) expect(["soon", "unavailable"]).toContain(i.status);
   });
 });
+
+describe("banco sem as tabelas novas", () => {
+  it("reconhece erro de tabela ou coluna ausente", async () => {
+    const { isMissingSchema } = await import("@/modules/planning/planning");
+    expect(isMissingSchema({ code: "42P01" })).toBe(true);
+    expect(isMissingSchema({ code: "PGRST205", message: "Could not find the table" })).toBe(true);
+    expect(isMissingSchema({ message: 'relation "wishes" does not exist' })).toBe(true);
+    expect(isMissingSchema({ code: "42501", message: "permission denied" })).toBe(false);
+    expect(isMissingSchema(null)).toBe(false);
+  });
+});

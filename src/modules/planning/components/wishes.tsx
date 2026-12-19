@@ -15,6 +15,7 @@ import { formatDate } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { useUserId } from '@/modules/auth/auth-context';
 import { PRIORITY_LABEL, WISH_KIND_LABEL, monthlyNeeded, ratio, remaining, sortWishes, wishTotals, type Wish } from '../planning';
+import { NOT_READY } from '../planning';
 import { addProgress, deleteWish, saveWish, setWishStatus } from '../planning.functions';
 import { wishesOptions } from '../queries';
 import { ConfirmDelete, FormDialog } from './dialogs';
@@ -104,7 +105,7 @@ export function WishesPage() {
     <Page>
       <PageHeader title="Desejos" eyebrow="Compras e objetivos" description="Registre o que você quer conquistar, com valor e prioridade, e acompanhe o progresso."
         actions={<WishForm><Button><Plus /> Novo desejo</Button></WishForm>} />
-      {q.isPending ? <LoadingCards count={3} /> : q.isError ? <ErrorState onRetry={() => void q.refetch()} /> : !list.length ? (
+      {q.isPending ? <LoadingCards count={3} /> : q.isError ? (q.error instanceof Error && q.error.message.includes(NOT_READY) ? <EmptyState icon={Gift} title="Em ativação" description="Este recurso ainda está sendo ativado na sua conta. Volte em breve." /> : <ErrorState onRetry={() => void q.refetch()} />) : !list.length ? (
         <EmptyState icon={Gift} title="O que você quer conquistar?" description="Uma compra planejada, um objetivo pessoal. Seu primeiro desejo começa aqui." action={<WishForm><Button><Plus /> Adicionar desejo</Button></WishForm>} />
       ) : (
         <>
