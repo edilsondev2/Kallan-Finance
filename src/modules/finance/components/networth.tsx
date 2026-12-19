@@ -85,11 +85,6 @@ function WorthTab({ data }: { data: FinanceData }) {
     { name: "Faturas de cartão em aberto", value: -p.obligations, icon: <CreditCard />, tint: "rose" },
   ].filter((r) => r.value !== 0);
   const base = rows.reduce((s, r) => s + Math.abs(r.value), 0) || 1;
-  const assetsBase = p.availableCash + p.investmentsTotal;
-  const parts = [
-    { key: "teal", value: Math.max(0, p.availableCash) },
-    { key: "violet", value: Math.max(0, p.investmentsTotal) },
-  ].filter((x) => x.value > 0);
   return (
     <>
       <div className="k-nw-top">
@@ -103,21 +98,6 @@ function WorthTab({ data }: { data: FinanceData }) {
         )}
       </div>
       {series ? <SeriesLine values={series} /> : <p className="k-sp-empty">O gráfico aparece quando houver pelo menos dois dias de saldo registrado.</p>}
-      {rows.length > 0 && (
-        <div className="k-nw-kpis">
-          <div className="teal"><small>Em contas</small><Money value={p.availableCash} /></div>
-          <div className="violet"><small>Investido</small><Money value={p.investmentsTotal} /></div>
-          <div className="rose"><small>Faturas</small><Money value={p.obligations} /></div>
-        </div>
-      )}
-      {parts.length > 0 && assetsBase > 0 && (
-        <>
-          <div className="k-nw-mix" role="img" aria-label={`Composição dos seus bens: ${parts.map((x) => `${x.key === "teal" ? "contas" : "investimentos"} ${Math.round((x.value / assetsBase) * 100)}%`).join(", ")}`}>
-            {parts.map((x) => <i key={x.key} className={x.key} style={{ width: `${(x.value / assetsBase) * 100}%` }} />)}
-          </div>
-          <div className="k-nw-mixleg"><span><i className="teal" /> Contas</span><span><i className="violet" /> Investimentos</span></div>
-        </>
-      )}
       <p className="k-nw-note">Patrimônio = saldo em contas + investimentos − faturas de cartão em aberto. O gráfico mostra só o saldo em contas, que é o que tem histórico.</p>
       <div className="k-nw-list">
         {rows.map((r) => (

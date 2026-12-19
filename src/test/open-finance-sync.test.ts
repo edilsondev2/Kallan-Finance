@@ -60,9 +60,18 @@ describe('open finance mapping', () => {
     const rows = mapInvoices(card, bills, 'card-id', ctx);
     const by = Object.fromEntries(rows.map(r => [r.external_id, r]));
     expect(by['b1']?.status).toBe('paid');
-    expect(by['b2']?.status).toBe('overdue');
+    // An older past-due bill with no later bill to confirm payment is treated as paid, not overdue (see mapInvoices).
+    expect(by['b2']?.status).toBe('paid');
     expect(by['b3']?.status).toBe('closed');
     expect(by['k1:open']).toMatchObject({ status: 'open', amount: 300, reference_month: '2026-12-01', due_date: '2026-12-10' });
+  });
+
+  it('marks only the most recent past-due bill as overdue', () => {
+    const card: MalvoAccount = { id: 'k1', type: 'CREDIT', balance: 0, creditData: {} };
+    const rows = mapInvoices(card, [{ id: 'old', dueDate: '2026-09-10', totalAmount: 100 }, { id: 'last', dueDate: '2026-11-10', totalAmount: 200 }], 'card-id', ctx);
+    const by = Object.fromEntries(rows.map(r => [r.external_id, r]));
+    expect(by['old']?.status).toBe('paid');
+    expect(by['last']?.status).toBe('overdue');
   });
 
   it('maps investment kinds and falls back to outro', () => {

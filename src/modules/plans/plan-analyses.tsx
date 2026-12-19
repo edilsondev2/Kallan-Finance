@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import { Lock } from "lucide-react";
+import { ChevronDown, Lock } from "lucide-react";
 import { SectionTitle } from "@/components/kallan/page";
 import { Money } from "@/components/kallan/money";
 import { ProgressBar } from "@/components/kallan/progress-bar";
@@ -9,6 +9,7 @@ import { Button } from "@/components/ui/button";
 import { useUserId } from "@/modules/auth/auth-context";
 import { useFinanceData } from "@/modules/finance/queries";
 import { formatPercent } from "@/lib/format";
+import { cn } from "@/lib/utils";
 import { FEATURE_MIN_PLAN, PLANS, planAllows, type Feature } from "./plans";
 import { myPlanOptions } from "./plan-queries";
 import { getPlanReport, runSimulation, type ReportKind } from "./plans.functions";
@@ -129,11 +130,16 @@ function Body({ kind, r }: { kind: ReportKind; r: any }) {
 
 function Report({ item }: { item: Item }) {
   const userId = useUserId();
-  const q = useQuery({ queryKey: ["plan-report", userId, item.kind], queryFn: () => getPlanReport({ data: { kind: item.kind } }), staleTime: 60_000 });
+  const [open, setOpen] = useState(false);
+  // Only asks the server when opened: ten analyses at once made this screen long and slow.
+  const q = useQuery({ queryKey: ["plan-report", userId, item.kind], queryFn: () => getPlanReport({ data: { kind: item.kind } }), staleTime: 60_000, enabled: open });
   return (
     <div className="surface-card p-5">
-      <h3 className="mb-3 text-sm font-semibold">{item.title}</h3>
-      {q.isPending ? <div className="h-16 animate-pulse rounded-xl bg-surface-3" /> : q.isError ? <Empty text="Não foi possível carregar agora." /> : <Body kind={item.kind} r={q.data?.result} />}
+      <button type="button" className="flex w-full items-center justify-between gap-3 text-left" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
+        <h3 className="text-sm font-semibold">{item.title}</h3>
+        <ChevronDown className={cn("size-4 shrink-0 text-muted-foreground transition-transform", open && "rotate-180")} aria-hidden="true" />
+      </button>
+      {open && <div className="mt-3">{q.isPending ? <div className="h-16 animate-pulse rounded-xl bg-surface-3" /> : q.isError ? <Empty text="Não foi possível carregar agora." /> : <Body kind={item.kind} r={q.data?.result} />}</div>}
     </div>
   );
 }

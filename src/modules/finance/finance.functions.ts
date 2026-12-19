@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { financeMutationSchema, financeDeleteSchema } from './schemas';
 import type { FinanceData } from './types';
+import { settleCardBillPayments } from './calculations';
 
 export const getFinance = createServerFn({ method: 'GET' }).middleware([requireSupabaseAuth]).handler(async ({ context }) => {
   const db = context.supabase;
@@ -20,7 +21,7 @@ export const getFinance = createServerFn({ method: 'GET' }).middleware([requireS
     transactions.push(...(result.data ?? []));
     if ((result.data?.length ?? 0) < 1000) break;
   }
-  return { accounts: accounts.data ?? [], cards: cards.data ?? [], invoices: invoices.data ?? [], investments: investments.data ?? [], transactions, categories: categories.data ?? [], snapshots: snapshots.data ?? [], goals: goals.data ?? [] } satisfies FinanceData;
+  return settleCardBillPayments({ accounts: accounts.data ?? [], cards: cards.data ?? [], invoices: invoices.data ?? [], investments: investments.data ?? [], transactions, categories: categories.data ?? [], snapshots: snapshots.data ?? [], goals: goals.data ?? [] } satisfies FinanceData);
 });
 
 export const saveFinance = createServerFn({ method:'POST' }).middleware([requireSupabaseAuth]).inputValidator(input => financeMutationSchema.parse(input)).handler(async ({data,context}) => {

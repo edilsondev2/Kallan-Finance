@@ -158,3 +158,27 @@ describe("banco sem as tabelas novas", () => {
     expect(isMissingSchema(null)).toBe(false);
   });
 });
+
+import { isSettledCardBill, monthSummary, settleCardBillPayments } from "@/modules/finance/calculations";
+describe("pagamento de fatura não conta em dobro", () => {
+  const base = { id: "t", user_id: "u", category_id: null, institution_name: "Banco", notes: null, created_at: "2026-12-01T00:00:00Z", updated_at: "2026-12-01T00:00:00Z", occurred_on: "2026-12-10", source: "open_finance" } as const;
+  const bill = { ...base, id: "b", description: "PAGAMENTO DE FATURA CARTAO", amount: 500, direction: "out", type: "payment", account_id: "acc", card_id: null } as never;
+  const buy = { ...base, id: "c", description: "Mercado", amount: 500, direction: "out", type: "card_purchase", account_id: null, card_id: "card" } as never;
+  const light = { ...base, id: "l", description: "Conta de luz", amount: 100, direction: "out", type: "payment", account_id: "acc", card_id: null } as never;
+  const k = { year: 2026, month: 11 };
+  it("com cartão conectado, o pagamento da fatura sai dos gastos e as compras ficam", () => {
+    const d = settleCardBillPayments({ transactions: [bill, buy, light], cards: [{ source: "open_finance" }] });
+    expect(monthSummary(d.transactions, k).expenses).toBe(600);
+    expect(isSettledCardBill(d.transactions[0] as never)).toBe(true);
+    expect(isSettledCardBill(d.transactions[2] as never)).toBe(false);
+  });
+  it("sem cartão conectado, o pagamento continua sendo gasto (é o único registro)", () => {
+    const d = settleCardBillPayments({ transactions: [bill, light], cards: [] });
+    expect(monthSummary(d.transactions, k).expenses).toBe(600);
+  });
+  it("conta de luz paga manualmente nunca é tratada como fatura de cartão", () => {
+    const manual = { ...(light as object), source: "manual" } as never;
+    const d = settleCardBillPayments({ transactions: [manual, buy], cards: [{ source: "open_finance" }] });
+    expect(monthSummary(d.transactions, k).expenses).toBe(600);
+  });
+});

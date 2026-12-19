@@ -4839,3 +4839,9 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .k-qa-dates input { flex: 1; min-width: 0; border: 1px solid var(--border); background: var(--surface-2); border-radius: 999px; padding: 8px 12px; color: var(--foreground); font-size: 14px; }
 .k-qa-more { justify-self: start; border: 0; background: transparent; color: var(--muted-foreground); font-size: 13px; padding: 2px 0; }
 .k-spend-link { display: inline-flex; align-items: center; gap: 4px; margin-top: 12px; font-size: 14px; font-weight: 600; color: #a78bfa; } .k-spend-link svg { width: 16px; height: 16px; }
+
+/* Home: alternar o período dos gastos (este mês / mês anterior) */
+.k-mseg { display: inline-flex; padding: 3px; border-radius: 99px; background: rgba(255,255,255,0.06); border: 1px solid var(--border); }
+.k-mseg button { padding: 5px 12px; border-radius: 99px; font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
+.k-mseg button[aria-pressed="true"] { background: rgba(255,255,255,0.14); color: var(--foreground); }
+.k-spend .k-sec { align-items: center; flex-wrap: wrap; }

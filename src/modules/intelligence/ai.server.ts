@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database } from '@/integrations/supabase/types';
-import { monthKeyOf, prevMonth, monthSummary, categoryBreakdown, financialPosition, recurringExpenses } from '@/modules/finance/calculations';
+import { monthKeyOf, prevMonth, monthSummary, categoryBreakdown, financialPosition, recurringExpenses, settleCardBillPayments } from '@/modules/finance/calculations';
 import type { FinanceData } from '@/modules/finance/types';
 import { readUsage, type Usage } from './ai-cost';
 import { agentInstructions, parseAgent, type AgentId } from './agents';
@@ -50,7 +50,7 @@ export async function loadFinanceForAI(db: SupabaseClient<Database>, days = 110)
     loadTransactions(db, since),
   ]);
   if ([accounts, cards, invoices, investments, categories, goals, tx].some((r) => r.error)) throw new Error('Não consegui consultar suas finanças agora.');
-  return { accounts: accounts.data ?? [], cards: cards.data ?? [], invoices: invoices.data ?? [], investments: investments.data ?? [], categories: categories.data ?? [], goals: goals.data ?? [], snapshots: [], transactions: tx.data ?? [] };
+  return settleCardBillPayments({ accounts: accounts.data ?? [], cards: cards.data ?? [], invoices: invoices.data ?? [], investments: investments.data ?? [], categories: categories.data ?? [], goals: goals.data ?? [], snapshots: [], transactions: tx.data ?? [] });
 }
 
 /** Compact, labelled summary. Free text (descriptions, names) is untrusted data and is fenced as such in the prompt. */
