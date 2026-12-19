@@ -33,7 +33,7 @@ export function FormDialog({ title, description, trigger, children, submitLabel 
   return (
     <Dialog open={open} onOpenChange={(o) => { setOpen(o); if (!o) setError(''); }}>
       <DialogTrigger asChild>{trigger}</DialogTrigger>
-      <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-2xl">
+      <DialogContent className="top-4 max-h-[calc(100dvh-2rem)] translate-y-0 sm:top-[8vh] w-[calc(100%-2rem)] overflow-y-auto rounded-2xl">
         <DialogTitle>{title}</DialogTitle>
         <DialogDescription>{description ?? ' '}</DialogDescription>
         <form onSubmit={submit} className="space-y-4">

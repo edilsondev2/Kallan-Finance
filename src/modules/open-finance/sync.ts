@@ -64,6 +64,13 @@ export function mapCard(a: MalvoAccount, c: Ctx): CardRow {
 
 const daysBetween = (a: string, b: string) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86400000);
 const firstOfMonth = (iso: string) => `${iso.slice(0, 7)}-01`;
+/** Same day next month (clamped to the month's last day), as YYYY-MM-DD. */
+export function addOneMonth(iso: string): string {
+  const [y, m, d] = iso.slice(0, 10).split('-').map(Number) as [number, number, number];
+  const last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const t = new Date(Date.UTC(y, m, Math.min(d, last)));
+  return t.toISOString().slice(0, 10);
+}
 
 /** Closed bills from /bills plus the currently open invoice (the card account's balance, per the docs). */
 export function mapInvoices(card: MalvoAccount, bills: MalvoBill[], cardId: string, c: Ctx): InvoiceRow[] {
@@ -88,7 +95,11 @@ export function mapInvoices(card: MalvoAccount, bills: MalvoBill[], cardId: stri
   const open = money(card.balance);
   if (cd.balanceDueDate && /^\d{4}-\d{2}-\d{2}/.test(cd.balanceDueDate)) {
     // Always written: when the balance drops to zero the previously open invoice becomes paid instead of lingering as open.
-    rows.push({ user_id: c.userId, card_id: cardId, source: 'open_finance', external_id: `${card.id}:open`, reference_month: firstOfMonth(cd.balanceDueDate), due_date: cd.balanceDueDate.slice(0, 10), amount: Math.max(open, 0), status: open > 0 ? 'open' : 'paid' });
+    // A card has one invoice per due date. When a closed bill already has the date the balance reports, the balance is the NEXT invoice (still
+    // accumulating), so it is shown with the following month's due date instead of a second invoice on the same day.
+    let dueOpen = cd.balanceDueDate.slice(0, 10);
+    if (rows.some(r => r.due_date === dueOpen)) dueOpen = addOneMonth(dueOpen);
+    rows.push({ user_id: c.userId, card_id: cardId, source: 'open_finance', external_id: `${card.id}:open`, reference_month: firstOfMonth(dueOpen), due_date: dueOpen, amount: Math.max(open, 0), status: open > 0 ? 'open' : 'paid' });
   }
   return rows;
 }

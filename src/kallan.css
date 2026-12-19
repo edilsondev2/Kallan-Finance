@@ -4845,3 +4845,7 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .k-mseg button { padding: 5px 12px; border-radius: 99px; font-size: 12px; font-weight: 600; color: var(--muted-foreground); }
 .k-mseg button[aria-pressed="true"] { background: rgba(255,255,255,0.14); color: var(--foreground); }
 .k-spend .k-sec { align-items: center; flex-wrap: wrap; }
+.k-mseg { align-items: center; gap: 2px; }
+.k-mseg button { display: inline-flex; align-items: center; justify-content: center; min-height: 30px; }
+.k-mseg button svg { width: 16px; height: 16px; }
+.k-mseg button:disabled { opacity: .35; }
