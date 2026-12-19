@@ -29,8 +29,8 @@ export function inMonth(dateStr: string, k: MonthKey): boolean {
  * Transfers between own accounts are excluded from income/expense. So are credits that land on a credit card
  * (bill payments received, refunds): they settle debt, they are not income, and counting them would inflate "entradas".
  */
-export function countsAsFlow(tx: Pick<Transaction, "type"> & Partial<Pick<Transaction, "source" | "card_id" | "direction">>): boolean {
-  if (tx.type === "transfer") return false;
+export function countsAsFlow(tx: Pick<Transaction, "type"> & Partial<Pick<Transaction, "source" | "card_id" | "direction" | "settled_card_bill">>): boolean {
+  if (tx.type === "transfer" || tx.settled_card_bill) return false;
   if (tx.source === "open_finance" && tx.card_id && tx.direction === "in") return false;
   return true;
 }
@@ -44,18 +44,18 @@ function looksLikeCardBillPayment(tx: Pick<Transaction, "type" | "source" | "dir
 
 /**
  * Paying a card bill moves money you already counted when you made each purchase on the card. When the card itself is
- * connected (its purchases are in the list), that payment is shown as a transfer so spending is not counted twice.
+ * connected (its purchases are in the list), that payment is marked as settled so spending is not counted twice. It stays a payment (not a transfer).
  * Without a connected card the payment stays an expense: it is then the only record of that spending. In memory only; nothing is saved.
  */
 export function settleCardBillPayments<T extends { transactions: Transaction[]; cards: { source?: string | null }[] }>(d: T): T {
   const cardsConnected = d.cards.some((c) => c.source === "open_finance") && d.transactions.some((t) => t.source === "open_finance" && t.type === "card_purchase");
   if (!cardsConnected) return d;
-  return { ...d, transactions: d.transactions.map((t) => (looksLikeCardBillPayment(t) ? { ...t, type: "transfer" as const } : t)) };
+  return { ...d, transactions: d.transactions.map((t) => (looksLikeCardBillPayment(t) ? { ...t, settled_card_bill: true as const } : t)) };
 }
 
 /** True for a bill payment that was set aside by settleCardBillPayments (for labelling in the screens). */
-export function isSettledCardBill(tx: Pick<Transaction, "type" | "source" | "direction" | "account_id" | "description">): boolean {
-  return tx.type === "transfer" && tx.source === "open_finance" && tx.direction === "out" && !!tx.account_id && CARD_BILL_PAYMENT.test(tx.description);
+export function isSettledCardBill(tx: Pick<Transaction, "settled_card_bill">): boolean {
+  return tx.settled_card_bill === true;
 }
 
 export type MonthSummary = { income: number; expenses: number; result: number; count: number };

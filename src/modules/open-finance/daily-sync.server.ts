@@ -31,11 +31,27 @@ export async function runDailySync(now = new Date(), opts: SyncOptions = {}): Pr
     .order('last_sync_at', { ascending: true, nullsFirst: true })
     .limit(BATCH);
   if (opts.userId) query = query.eq('user_id', opts.userId);
-  const { data, error } = await query;
+  const { data: due, error } = await query;
   if (error) throw new Error('Não foi possível listar as conexões.');
+  const data = [...(due ?? [])];
+  if (opts.userId) {
+    // A connection that is registered but has no imported data yet (the person left the page while it was still loading,
+    // often on another browser) must not wait for the "synced recently" window: its last_sync_at may come from the provider.
+    const [all, accs, cards, invs] = await Promise.all([
+      db.from('of_connections').select('id, user_id, provider, provider_item_id, institution_name, status, last_sync_at').eq('provider', 'malvo').eq('user_id', opts.userId).in('status', ['completed', 'verifying', 'syncing']).not('provider_item_id', 'is', null).limit(50),
+      db.from('accounts').select('connection_id').eq('user_id', opts.userId).not('connection_id', 'is', null),
+      db.from('credit_cards').select('connection_id').eq('user_id', opts.userId).not('connection_id', 'is', null),
+      db.from('investments').select('connection_id').eq('user_id', opts.userId).not('connection_id', 'is', null),
+    ]);
+    if (!all.error && !accs.error && !cards.error && !invs.error) {
+      const withData = new Set([...(accs.data ?? []), ...(cards.data ?? []), ...(invs.data ?? [])].map((r) => r.connection_id));
+      const have = new Set(data.map((c) => c.id));
+      for (const c of all.data ?? []) if (!withData.has(c.id) && !have.has(c.id)) data.push(c);
+    }
+  }
   const provider = new MalvoProvider();
   const started = Date.now();
-  for (const c of data ?? []) {
+  for (const c of data) {
     if (Date.now() - started > budget) { report.stoppedEarly = true; break; }
     if (!c.provider_item_id) { report.skipped++; continue; }
     report.checked++;

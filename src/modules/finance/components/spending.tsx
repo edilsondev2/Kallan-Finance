@@ -256,7 +256,8 @@ function CardsTab({ data, onAll }: { data: FinanceData; onAll: () => void }) {
   const [sel, setSel] = useState<string | null>(null);
   const card = sel ? data.cards.find((c) => c.id === sel) ?? null : null;
   const sorted = useMemo(() => [...data.transactions].sort((a, b) => (a.occurred_on < b.occurred_on ? 1 : -1)), [data.transactions]);
-  const recent = useMemo(() => sorted.filter((t) => (card ? t.card_id === card.id : t.card_id != null)).slice(0, 8), [sorted, card]);
+  // Bill payments received belong to the invoices (Carteira), not to the list of purchases: showing them here repeated the same information.
+  const recent = useMemo(() => sorted.filter((t) => (card ? t.card_id === card.id : t.card_id != null) && !(t.type === "payment" && t.direction === "in" && /pagamento/i.test(t.description))).slice(0, 8), [sorted, card]);
   const openInvoice = card ? data.invoices.filter((i) => i.card_id === card.id && i.status !== "paid").sort((a, b) => ((a.due_date ?? "") < (b.due_date ?? "") ? 1 : -1))[0] : undefined;
   const used = card && card.credit_limit != null && card.available_limit != null ? Math.max(0, toNumber(card.credit_limit) - toNumber(card.available_limit)) : null;
   return (
@@ -297,7 +298,7 @@ function CardsTab({ data, onAll }: { data: FinanceData; onAll: () => void }) {
       )}
 
       <div className="k-sp-sec">
-        <h2>{card ? `Compras em ${card.institution_name ?? card.name}` : "Compras no cartão"}</h2>
+        <h2>{card ? `Compras e estornos em ${card.institution_name ?? card.name}` : "Compras e estornos no cartão"}</h2>
         <button type="button" onClick={onAll}>Ver todas</button>
       </div>
       {recent.length ? <div className="k-rec">{recent.map((tx) => <RecentRow key={tx.id} tx={tx} />)}</div> : <p className="k-sp-empty">{card ? "Ainda não há compras registradas neste cartão." : "Ainda não há compras no cartão. O extrato completo fica na aba Extrato."}</p>}

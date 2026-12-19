@@ -1,7 +1,7 @@
 import { TxLogo } from "@/components/kallan/tx-logo";
 import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowDownRight, ArrowUpRight, Bell, ChevronRight, Eye, EyeOff, Landmark, Plus, Sparkles, Target } from "lucide-react";
+import { ArrowDownRight, ArrowUpRight, Bell, ChevronLeft, ChevronRight, Eye, EyeOff, Landmark, Plus, Sparkles, Target } from "lucide-react";
 import { Page } from "@/components/kallan/page";
 import { Money } from "@/components/kallan/money";
 import { DemoBadge } from "@/components/kallan/badges";
@@ -29,6 +29,7 @@ import {
   prevMonth,
 } from "../calculations";
 import { dueLabel, upcomingInvoices } from "../bills";
+import { oldestSpendMonthsBack } from "./charts";
 import { FinanceEditor } from "./editor";
 
 const enter = (i: number) => ({ "--n": i }) as CSSProperties;
@@ -123,7 +124,8 @@ export function Overview() {
     });
   }, []);
   const { data, mode, isLoading, isError, refetch } = useFinanceData();
-  const [spendView, setSpendView] = useState<"current" | "previous">("current");
+  // 0 = this month, 1 = last month, ... as far back as the bank/records go.
+  const [monthsBack, setMonthsBack] = useState(0);
   const { data: profile } = useMyProfile();
   const { data: unread = 0 } = useUnreadCount();
   const [hidden, toggleHidden] = useHideValues();
@@ -157,10 +159,11 @@ export function Overview() {
   if (isLoading || !data || !derived) return <Page><LoadingCards /></Page>;
 
   const { now, ref, recent, position, month, insights, quality, variation, bills } = derived;
-  // "Mês anterior" looks at the whole previous month, against the month before it.
-  const anchor = spendView === "current" ? now : new Date(now.getFullYear(), now.getMonth(), 0, 12);
+  // Past months are shown whole, against the month before them.
+  const anchor = monthsBack === 0 ? now : new Date(now.getFullYear(), now.getMonth() - monthsBack + 1, 0, 12);
   const spent = spentSoFar(data.transactions, anchor);
   const anchorPrev = new Date(anchor.getFullYear(), anchor.getMonth() - 1, 1);
+  const oldest = oldestSpendMonthsBack(data.transactions, now);
   const monthName = (d: Date) => d.toLocaleDateString("pt-BR", { month: "long" });
   const goals = data.goals.filter((g) => g.status === "active");
   const catById = new Map(data.categories.map((c) => [c.id, c]));
@@ -254,23 +257,24 @@ export function Overview() {
 
       <section style={enter(2)} className="k-spend">
         <div className="k-sec">
-          <h2>Gastos de {monthName(anchor).replace(/^./, (c) => c.toUpperCase())}</h2>
-          <div className="k-mseg" role="group" aria-label="Período dos gastos">
-            <button type="button" aria-pressed={spendView === "current"} onClick={() => setSpendView("current")}>Este mês</button>
-            <button type="button" aria-pressed={spendView === "previous"} onClick={() => setSpendView("previous")}>Mês anterior</button>
+          <h2>Gastos de {monthName(anchor).replace(/^./, (c) => c.toUpperCase())}{anchor.getFullYear() !== now.getFullYear() ? ` de ${anchor.getFullYear()}` : ""}</h2>
+          <div className="k-mseg" role="group" aria-label="Escolher o mês dos gastos">
+            <button type="button" aria-label="Mês anterior" disabled={monthsBack >= oldest} onClick={() => setMonthsBack((n) => Math.min(oldest, n + 1))}><ChevronLeft /></button>
+            <button type="button" className="k-mseg-now" disabled={monthsBack === 0} onClick={() => setMonthsBack(0)}>Este mês</button>
+            <button type="button" aria-label="Próximo mês" disabled={monthsBack === 0} onClick={() => setMonthsBack((n) => Math.max(0, n - 1))}><ChevronRight /></button>
           </div>
         </div>
         <div className="k-spend-top">
           <Money value={spent.current} count className="k-spend-big" />
           <small>
             {spent.previousSame > 0
-              ? `${spent.current >= spent.previousSame ? "+" : "−"}${formatPercent(Math.abs((spent.current - spent.previousSame) / spent.previousSame))} em relação ${spendView === "current" ? "ao mesmo período do mês passado" : `a ${monthName(anchorPrev)}`}`
-              : spendView === "current" ? "Sem gastos no mesmo período do mês passado para comparar" : `Sem gastos em ${monthName(anchorPrev)} para comparar`}
+              ? `${spent.current >= spent.previousSame ? "+" : "−"}${formatPercent(Math.abs((spent.current - spent.previousSame) / spent.previousSame))} em relação ${monthsBack === 0 ? "ao mesmo período do mês passado" : `a ${monthName(anchorPrev)}`}`
+              : monthsBack === 0 ? "Sem gastos no mesmo período do mês passado para comparar" : `Sem gastos em ${monthName(anchorPrev)} para comparar`}
           </small>
         </div>
         <SpendLine transactions={data.transactions} now={anchor} />
         <div className="k-spl-days"><span>1</span><span>{Math.ceil(spent.days / 2)}</span><span>{spent.days}</span></div>
-        <div className="k-spl-legend"><span><i className="cur" /> {spendView === "current" ? "Este mês" : monthName(anchor)}</span><span><i className="prev" /> {spendView === "current" ? "Mês passado" : monthName(anchorPrev)}</span></div>
+        <div className="k-spl-legend"><span><i className="cur" /> {monthsBack === 0 ? "Este mês" : monthName(anchor)}</span><span><i className="prev" /> {monthsBack === 0 ? "Mês passado" : monthName(anchorPrev)}</span></div>
         <Link to="/movimentacoes" search={{ tab: "categorias" }} className="k-spend-link">Ver gastos por categoria <ChevronRight /></Link>
       </section>
 

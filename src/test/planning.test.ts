@@ -170,6 +170,7 @@ describe("pagamento de fatura não conta em dobro", () => {
     const d = settleCardBillPayments({ transactions: [bill, buy, light], cards: [{ source: "open_finance" }] });
     expect(monthSummary(d.transactions, k).expenses).toBe(600);
     expect(isSettledCardBill(d.transactions[0] as never)).toBe(true);
+    expect(d.transactions[0]?.type).toBe("payment");
     expect(isSettledCardBill(d.transactions[2] as never)).toBe(false);
   });
   it("sem cartão conectado, o pagamento continua sendo gasto (é o único registro)", () => {

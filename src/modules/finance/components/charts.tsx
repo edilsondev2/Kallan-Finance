@@ -130,3 +130,14 @@ export function spentSoFar(transactions: Transaction[], now: Date): { current: n
   const prev = cumulativeExpenses(transactions, py, pm, now.getDate());
   return { current: cur[cur.length - 1] ?? 0, previousSame: prev[prev.length - 1] ?? 0, days: new Date(y, m + 1, 0).getDate() };
 }
+
+/** How many months back (from `now`) the oldest spending record is, so the Home can offer every month the data covers. */
+export function oldestSpendMonthsBack(transactions: Transaction[], now: Date): number {
+  let oldest = 0;
+  for (const t of transactions) {
+    if (t.direction !== "out" || !countsAsFlow(t)) continue;
+    const d = parseLocalDate(t.occurred_on);
+    oldest = Math.max(oldest, (now.getFullYear() - d.getFullYear()) * 12 + (now.getMonth() - d.getMonth()));
+  }
+  return oldest;
+}

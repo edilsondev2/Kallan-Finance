@@ -74,6 +74,13 @@ describe('open finance mapping', () => {
     expect(by['last']?.status).toBe('overdue');
   });
 
+  it('shows the balance as the next invoice when a closed bill already has that due date', () => {
+    const card: MalvoAccount = { id: 'k1', type: 'CREDIT', balance: 36.8, creditData: { balanceDueDate: '2026-12-28' } };
+    const rows = mapInvoices(card, [{ id: 'b', dueDate: '2026-12-28', totalAmount: 7.23 }], 'card-id', ctx);
+    expect(rows.find(r => r.external_id === 'k1:open')).toMatchObject({ due_date: '2027-01-28', reference_month: '2027-01-01', amount: 36.8 });
+    expect(rows.filter(r => r.due_date === '2026-12-28')).toHaveLength(1);
+  });
+
   it('maps investment kinds and falls back to outro', () => {
     expect(mapInvestment({ id: 'i1', type: 'FIXED_INCOME', balance: 1000, amountOriginal: 900 }, ctx)).toMatchObject({ kind: 'renda_fixa', amount: 1000, invested_amount: 900 });
     expect(mapInvestment({ id: 'i2', type: 'WHATEVER', amount: 5 }, ctx).kind).toBe('outro');

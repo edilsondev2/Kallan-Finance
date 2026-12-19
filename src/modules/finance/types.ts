@@ -5,7 +5,8 @@ export type Account = T["accounts"]["Row"];
 export type CreditCard = T["credit_cards"]["Row"];
 export type CardInvoice = T["card_invoices"]["Row"];
 export type Investment = T["investments"]["Row"];
-export type Transaction = T["transactions"]["Row"];
+/** `settled_card_bill` is set in memory (never stored) on a bank debit that pays a card bill whose purchases are already counted. */
+export type Transaction = T["transactions"]["Row"] & { settled_card_bill?: true };
 export type Category = T["categories"]["Row"];
 export type BalanceSnapshot = T["balance_snapshots"]["Row"];
 export type Goal = T["goals"]["Row"];

@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type CSSProperties } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import { cn } from "@/lib/utils";
 import { CategoryIcon, categoryColor } from "@/components/kallan/category-icon";
 import type { Category } from "../types";
@@ -22,6 +22,11 @@ export function QuickTxFields({ initial, categories, today }: { initial: Initial
   const initialCents = initial["amount"] !== undefined ? String(Math.round(Number(initial["amount"]) * 100)) : "";
   const [digits, setDigits] = useState(/^\d+$/.test(initialCents) && initialCents !== "0" ? initialCents : "");
   const inputRef = useRef<HTMLInputElement>(null);
+  // Focus the amount once the dialog has settled, without letting the browser scroll or re-centre the page.
+  useEffect(() => {
+    const t = window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 250);
+    return () => window.clearTimeout(t);
+  }, []);
   const cents = Number(digits || "0");
   const shown = (cents / 100).toLocaleString("pt-BR", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const options = useMemo(() => categories.filter((c) => c.kind === kind), [categories, kind]);
@@ -47,7 +52,7 @@ export function QuickTxFields({ initial, categories, today }: { initial: Initial
         <span className="k-qa-cur">R$</span>
         <span key={digits.length} className="k-qa-num" aria-hidden="true">{shown}</span>
         <i className="k-qa-caret" aria-hidden="true" />
-        <input ref={inputRef} className="k-qa-hid" inputMode="numeric" pattern="[0-9]*" autoComplete="off" aria-label="Valor em reais" autoFocus required value={digits} onChange={(e) => setDigits(e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 11))} />
+        <input ref={inputRef} className="k-qa-hid" inputMode="numeric" pattern="[0-9]*" autoComplete="off" aria-label="Valor em reais" required value={digits} onChange={(e) => setDigits(e.target.value.replace(/\D/g, "").replace(/^0+/, "").slice(0, 11))} />
       </div>
       <input className="k-qa-desc" name="description" placeholder={picked ? `Descrição (opcional) — ${picked.name}` : "Descrição (opcional)"} defaultValue={str(initial["description"])} maxLength={140} aria-label="Descrição" />
       {options.length > 0 && (
