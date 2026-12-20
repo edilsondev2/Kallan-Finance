@@ -1,4 +1,4 @@
-import { useMemo, useState, type FormEvent, type ReactNode } from "react";
+import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronLeft, ChevronRight, CreditCard, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -253,37 +253,41 @@ function CardsTab({ data, onAll }: { data: FinanceData; onAll: () => void }) {
   const p = financialPosition(data.accounts, data.investments, data.invoices, data.cards);
   const cards = data.cards.slice(0, 3);
   const [sel, setSel] = useState<string | null>(null);
+  const rail = useRef<HTMLDivElement>(null);
   const card = sel ? data.cards.find((c) => c.id === sel) ?? null : null;
   const sorted = useMemo(() => [...data.transactions].sort((a, b) => (a.occurred_on < b.occurred_on ? 1 : -1)), [data.transactions]);
   // Bill payments received belong to the invoices (Carteira), not to the list of purchases: showing them here repeated the same information.
   const recent = useMemo(() => sorted.filter((t) => (card ? t.card_id === card.id : t.card_id != null) && !(t.type === "payment" && t.direction === "in" && /pagamento/i.test(t.description))).slice(0, 8), [sorted, card]);
   return (
     <>
-      <Link to="/carteira" className="k-wallet" aria-label="Ver cartões e faturas">
-        <div className="k-wallet-cards" aria-hidden="true">
-          {cards.map((c, i) => (
-            <span key={c.id} className="k-wallet-card" style={{ background: CARD_TINTS[i % CARD_TINTS.length], transform: `translateY(${i * -14}px) scale(${1 - i * 0.04})`, zIndex: 3 - i }}>
-              <InstitutionAvatar name={c.institution_name ?? c.name} size={26} />
-              <em>{c.institution_name ?? c.name}</em>
-            </span>
-          ))}
-          {!cards.length && <span className="k-wallet-card empty"><CreditCard /></span>}
+      <div
+        ref={rail}
+        role="tablist"
+        aria-label="Escolher cartão"
+        onScroll={(e) => {
+          const el = e.currentTarget; const w = (el.children[0] as HTMLElement | undefined)?.offsetWidth ?? 1;
+          const i = Math.min(data.cards.length, Math.max(0, Math.round(el.scrollLeft / (w + 12))));
+          const next = i === 0 ? null : data.cards[i - 1]?.id ?? null;
+          setSel((cur) => (cur === next ? cur : next));
+        }}
+        className="-mx-4 mt-1 flex snap-x snap-mandatory gap-3 overflow-x-auto px-4 pb-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+      >
+        <div role="tab" aria-selected={sel === null} className="relative flex h-40 w-[84%] shrink-0 snap-center flex-col justify-between overflow-hidden rounded-3xl border border-border p-5" style={{ background: "linear-gradient(135deg,#475569,#1e293b)" }}>
+          <small className="text-[11px] font-semibold tracking-widest text-white/70">TOTAL DEVIDO · {data.cards.length} {data.cards.length === 1 ? "CARTÃO" : "CARTÕES"}</small>
+          <Money value={p.obligations} className="text-3xl font-bold text-white" />
+          <small className="text-xs text-white/70">{data.cards.length > 1 ? "Deslize para ver cada cartão" : "Todas as compras no cartão"}</small>
         </div>
-        <div className="k-wallet-front">
-          <small>TOTAL DEVIDO · {data.cards.length} {data.cards.length === 1 ? "CARTÃO" : "CARTÕES"}</small>
-          <Money value={p.obligations} className="k-wallet-total" />
-          <span>Ver tudo <ChevronRight /></span>
-        </div>
-      </Link>
-
-      {data.cards.length > 0 && (
-        <div className="k-card-chips" role="tablist" aria-label="Filtrar por cartão">
-          <button type="button" role="tab" aria-selected={sel === null} className={sel === null ? "on" : ""} onClick={() => setSel(null)}>Todos</button>
-          {data.cards.map((c) => (
-            <button key={c.id} type="button" role="tab" aria-selected={sel === c.id} className={sel === c.id ? "on" : ""} onClick={() => setSel(c.id)}>
-              {c.institution_name ?? c.name}{c.last_four ? ` ••${c.last_four}` : ""}
-            </button>
-          ))}
+        {data.cards.map((c, i) => (
+          <div key={c.id} role="tab" aria-selected={sel === c.id} className="relative flex h-40 w-[84%] shrink-0 snap-center flex-col justify-between overflow-hidden rounded-3xl p-5 text-white shadow-lg" style={{ background: CARD_TINTS[i % CARD_TINTS.length] }}>
+            <div className="flex items-center gap-2"><InstitutionAvatar name={c.institution_name ?? c.name} size={28} /><b className="text-sm">{c.institution_name ?? c.name}</b></div>
+            <span className="text-lg font-semibold tracking-[0.2em]">{c.last_four ? `•••• ${c.last_four}` : c.name}</span>
+            <small className="text-xs text-white/80">Toque em Ver abaixo para limite e fatura</small>
+          </div>
+        ))}
+      </div>
+      {data.cards.length > 1 && (
+        <div className="mb-2 flex justify-center gap-1.5" aria-hidden>
+          {[null, ...data.cards.map((c) => c.id)].map((id) => <i key={id ?? "all"} className={`h-1.5 rounded-full transition-all ${sel === id ? "w-5 bg-foreground" : "w-1.5 bg-border"}`} />)}
         </div>
       )}
 
