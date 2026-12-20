@@ -35,7 +35,11 @@ export function QuickTxFields({ initial, categories, today }: { initial: Initial
   const picked = options.find((c) => c.id === cat);
 
   return (
-    <div className="k-qa">
+    <div
+      className="k-qa"
+      onMouseDown={(e) => { if ((e.target as HTMLElement).closest("button")) e.preventDefault(); }}
+      onClick={(e) => { if ((e.target as HTMLElement).closest("button") && !(e.target as HTMLElement).closest(".k-qa-more")) inputRef.current?.focus({ preventScroll: true }); }}
+    >
       {simple && (
         <div className="k-qa-seg" role="tablist" aria-label="Tipo">
           <button type="button" role="tab" aria-selected={kind === "expense"} className={kind === "expense" ? "on out" : ""} onClick={() => { setKind("expense"); setCat(""); }}>Saída</button>
