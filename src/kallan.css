@@ -4851,3 +4851,11 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .k-mseg button { display: inline-flex; align-items: center; justify-content: center; min-height: 30px; }
 .k-mseg button svg { width: 16px; height: 16px; }
 .k-mseg button:disabled { opacity: .35; }
+
+/* Home: destaque da Kallan em uma linha só (o detalhe abre ao tocar) */
+.k-ins-strip > .k-insight { padding: 10px 14px; gap: 10px; align-items: center; min-height: 0; border-radius: 999px; }
+.k-ins-strip > .k-insight .k-orb { width: 30px; height: 30px; flex: none; }
+.k-ins-strip > .k-insight .k-orb svg { width: 16px; height: 16px; }
+.k-ins-strip > .k-insight b { font-size: 13px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.k-ins-strip > .k-insight p { display: none; }
+.k-ins-strip > .k-insight .k-insight-body { min-width: 0; flex: 1; }
