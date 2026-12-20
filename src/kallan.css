@@ -4566,7 +4566,9 @@ a[class*="k-"] {
 .k-card-chips::-webkit-scrollbar { display: none; }
 .k-card-chips button { flex: none; padding: 9px 14px; border-radius: 99px; font-size: 14px; border: 1px solid var(--border); color: var(--muted-foreground); }
 .k-card-chips button.on { color: var(--foreground); border-color: var(--foreground); background: var(--surface-2); }
-.k-card-sum { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 12px; padding: 16px; border-radius: 22px; background: var(--surface-2); border: 1px solid var(--glass-b); }
+.k-card-sum { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; padding: 14px 16px; border-radius: 18px; background: var(--surface-2); border: 1px solid var(--glass-b); }
+.k-card-sum em { display: inline-flex; align-items: center; color: var(--primary); }
+.k-card-sum em svg { width: 16px; height: 16px; }
 .k-card-sum > div { display: grid; gap: 2px; }
 .k-card-sum small, .k-card-sum em { color: var(--muted-foreground); font-size: 12px; font-style: normal; }
 .k-card-sum b, .k-card-sum > div > span { font-size: 20px; font-weight: 600; font-variant-numeric: tabular-nums; }
