@@ -20,12 +20,13 @@ import type { FinanceData, Transaction } from "../types";
 import { FinanceEditor } from "./editor";
 import { Transactions, type TransactionFilters } from "./transactions";
 
-export type SpendingTab = "categorias" | "cartoes" | "extrato";
+export type SpendingTab = "categorias" | "cartoes" | "estatisticas" | "extrato";
 export type SpendingSearch = TransactionFilters & { tab?: SpendingTab | undefined };
 
 const TABS: { key: SpendingTab; label: string }[] = [
   { key: "categorias", label: "Categorias" },
   { key: "cartoes", label: "Cartões" },
+  { key: "estatisticas", label: "Estatísticas" },
   { key: "extrato", label: "Extrato" },
 ];
 
@@ -61,6 +62,7 @@ export function Spending({ filters, onFilter }: { filters: SpendingSearch; onFil
       <div key={tab} className="k-sp-body">
         {tab === "categorias" && <CategoriesTab data={data} onOpenCategory={(id) => onFilter({ tab: "extrato", category: id ?? "none", type: "expense" })} />}
         {tab === "cartoes" && <CardsTab data={data} onAll={() => setTab("extrato")} />}
+        {tab === "estatisticas" && <StatsTab data={data} />}
         {tab === "extrato" && <Transactions filters={filters} onFilter={onFilter} embedded />}
       </div>
     </Page>
@@ -303,6 +305,71 @@ function CardsTab({ data, onAll }: { data: FinanceData; onAll: () => void }) {
         <button type="button" onClick={onAll}>Ver todas</button>
       </div>
       {recent.length ? <div className="k-rec">{recent.map((tx) => <RecentRow key={tx.id} tx={tx} />)}</div> : <p className="k-sp-empty">{card ? "Ainda não há compras registradas neste cartão." : "Ainda não há compras no cartão. O extrato completo fica na aba Extrato."}</p>}
+    </>
+  );
+}
+
+
+/* ---------- Estatísticas: ranking por categoria ou estabelecimento, em períodos ---------- */
+
+type StatPeriod = "month" | "30d" | "90d";
+type StatMetric = "cat-value" | "cat-count" | "shop-value";
+const PERIODS: [StatPeriod, string][] = [["month", "Este mês"], ["30d", "Últimos 30 dias"], ["90d", "Últimos 3 meses"]];
+const METRICS: [StatMetric, string][] = [["cat-value", "Categorias por valor"], ["cat-count", "Categorias por nº de compras"], ["shop-value", "Estabelecimentos por valor"]];
+
+function StatsTab({ data }: { data: FinanceData }) {
+  const [period, setPeriod] = useState<StatPeriod>("month");
+  const [metric, setMetric] = useState<StatMetric>("cat-value");
+  const rows = useMemo(() => {
+    const now = new Date();
+    const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    const from = period === "month" ? iso(new Date(now.getFullYear(), now.getMonth(), 1)) : iso(new Date(now.getTime() - (period === "30d" ? 30 : 90) * 86400000));
+    const names = new Map(data.categories.map((c) => [c.id, c]));
+    const acc = new Map<string, { label: string; total: number; count: number; color?: string | null }>();
+    for (const t of data.transactions) {
+      if (t.direction !== "out" || !countsAsFlow(t) || t.occurred_on < from) continue;
+      const cat = t.category_id ? names.get(t.category_id) : undefined;
+      const shop = metric === "shop-value";
+      const key = shop ? t.description.trim().toUpperCase() : t.category_id ?? "none";
+      const slot = acc.get(key) ?? { label: shop ? t.description.trim() : cat?.name ?? "Sem categoria", total: 0, count: 0, color: shop ? null : cat?.color };
+      slot.total += toNumber(t.amount); slot.count += 1; acc.set(key, slot);
+    }
+    const list = [...acc.values()].sort((a, b) => (metric === "cat-count" ? b.count - a.count : b.total - a.total));
+    const sum = list.reduce((s, r) => s + (metric === "cat-count" ? r.count : r.total), 0);
+    return { list: list.slice(0, 12), sum, all: list.reduce((s, r) => s + r.total, 0) };
+  }, [data, period, metric]);
+  const seg = (items: [string, string][], value: string, set: (v: never) => void, label: string) => (
+    <div className="mb-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]" role="tablist" aria-label={label}>
+      {items.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={value === k} onClick={() => set(k as never)} className={`press shrink-0 rounded-full border px-3.5 py-2 text-xs font-medium ${value === k ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground"}`}>{l}</button>)}
+    </div>
+  );
+  return (
+    <>
+      {seg(PERIODS, period, setPeriod as (v: never) => void, "Período")}
+      <div className="mb-5 rounded-3xl border border-border bg-surface p-5">
+        <small className="text-xs text-muted-foreground">Total gasto no período</small>
+        <Money value={rows.all} className="mt-1 block text-3xl font-bold" />
+        <small className="mt-1 block text-xs text-muted-foreground">Não inclui pagamento de fatura nem transferências entre contas.</small>
+      </div>
+      {seg(METRICS, metric, setMetric as (v: never) => void, "Ordenar por")}
+      {rows.list.length ? (
+        <ol className="space-y-3">
+          {rows.list.map((r, i) => {
+            const v = metric === "cat-count" ? r.count : r.total;
+            const share = rows.sum ? v / rows.sum : 0;
+            return (
+              <li key={`${r.label}-${i}`} className="rounded-2xl border border-border bg-surface p-4">
+                <div className="mb-2 flex items-center justify-between gap-3 text-sm">
+                  <span className="flex min-w-0 items-center gap-2"><b className="w-5 text-xs text-muted-foreground">{i + 1}</b><span className="truncate font-medium">{r.label}</span></span>
+                  {metric === "cat-count" ? <b>{r.count} {r.count === 1 ? "compra" : "compras"}</b> : <Money value={r.total} className="font-semibold" />}
+                </div>
+                <div className="h-2 overflow-hidden rounded-full bg-border"><i className="block h-full rounded-full transition-all duration-700" style={{ width: `${Math.max(3, share * 100)}%`, background: r.color ? categoryColor(r.color) : "var(--primary)" }} /></div>
+                <small className="mt-1.5 block text-[11px] text-muted-foreground">{formatPercent(share)} do total{metric !== "cat-count" ? ` · ${r.count} ${r.count === 1 ? "compra" : "compras"}` : ""}</small>
+              </li>
+            );
+          })}
+        </ol>
+      ) : <p className="k-sp-empty">Sem gastos neste período.</p>}
     </>
   );
 }
