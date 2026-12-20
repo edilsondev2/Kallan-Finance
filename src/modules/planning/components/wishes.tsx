@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo , Fragment } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Check, Gift, Pencil, Plus, RotateCcw } from 'lucide-react';
@@ -96,13 +96,14 @@ function WishCard({ w }: { w: Wish }) {
   );
 }
 
-export function WishesPage() {
+export function WishesPage({ embedded = false }: { embedded?: boolean } = {}) {
+  const Wrap = embedded ? Fragment : Page;
   const userId = useUserId();
   const q = useQuery(wishesOptions(userId));
   const list = useMemo(() => sortWishes(q.data ?? []), [q.data]);
   const totals = useMemo(() => wishTotals(q.data ?? []), [q.data]);
   return (
-    <Page>
+    <Wrap>
       <PageHeader title="Desejos" eyebrow="Compras e objetivos" description="Registre o que você quer conquistar, com valor e prioridade, e acompanhe o progresso."
         actions={<WishForm><Button><Plus /> Novo desejo</Button></WishForm>} />
       {q.isPending ? <LoadingCards count={3} /> : q.isError ? (q.error instanceof Error && q.error.message.includes(NOT_READY) ? <EmptyState icon={Gift} title="Em ativação" description="Este recurso ainda está sendo ativado na sua conta. Volte em breve." /> : <ErrorState onRetry={() => void q.refetch()} />) : !list.length ? (
@@ -117,6 +118,6 @@ export function WishesPage() {
           <div className="grid gap-4 md:grid-cols-2">{list.map((w) => <WishCard key={w.id} w={w} />)}</div>
         </>
       )}
-    </Page>
+    </Wrap>
   );
 }

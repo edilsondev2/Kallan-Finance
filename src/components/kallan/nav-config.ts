@@ -8,7 +8,7 @@ export const PRIMARY_NAV: NavItem[] = [
   { to: "/inicio", label: "Início", icon: Home },
   { to: "/carteira", label: "Patrimônio", icon: ChartNoAxesCombined },
   { to: "/movimentacoes", label: "Gastos", icon: Receipt },
-  { to: "/metas", label: "Metas", icon: Target },
+  { to: "/metas", label: "Plano", icon: Target },
   { to: "/perfil", label: "Perfil", icon: UserRound },
 ];
 
