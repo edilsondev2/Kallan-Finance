@@ -1,10 +1,11 @@
-import { useMemo, useState } from "react";
+import { useMemo, useState, type ReactNode } from "react";
+import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
 import { ArrowUpRight, ArrowDownRight, CreditCard, Landmark, TrendingUp } from "lucide-react";
 import { Page, PageHeader } from "@/components/kallan/page";
 import { DemoBadge } from "@/components/kallan/badges";
 import { Money } from "@/components/kallan/money";
 import { InstitutionAvatar } from "@/components/kallan/institution-avatar";
-import { formatPercent, toNumber } from "@/lib/format";
+import { formatDate, formatPercent, toNumber } from "@/lib/format";
 import { useFinanceData } from "../queries";
 import { cashVariation, financialPosition } from "../calculations";
 import type { FinanceData } from "../types";
@@ -116,24 +117,78 @@ function WorthTab({ data }: { data: FinanceData }) {
 const KIND_LABEL: Record<string, string> = { renda_fixa: "Renda fixa", acoes: "Ações", etf: "ETF", fundos: "Fundos", coe: "COE", titulos: "Títulos", outro: "Outro" };
 
 function InvestTab({ data }: { data: FinanceData }) {
+  const [openId, setOpenId] = useState<string | null>(null);
   const total = data.investments.reduce((s, i) => s + toNumber(i.amount), 0);
   const list = [...data.investments].sort((a, b) => toNumber(b.amount) - toNumber(a.amount));
+  // Result only where the institution (or you) informed how much was applied.
+  const known = list.filter((i) => i.invested_amount != null && toNumber(i.invested_amount) > 0);
+  const applied = known.reduce((s, i) => s + toNumber(i.invested_amount), 0);
+  const current = known.reduce((s, i) => s + toNumber(i.amount), 0);
+  const gain = current - applied;
+  const byKind = new Map<string, number>();
+  for (const i of list) byKind.set(KIND_LABEL[i.kind] ?? "Outros", (byKind.get(KIND_LABEL[i.kind] ?? "Outros") ?? 0) + toNumber(i.amount));
+  const kinds = [...byKind.entries()].sort((a, b) => b[1] - a[1]);
+  const palette = ["var(--primary)", "#60a5fa", "#f59e0b", "#34d399", "#f472b6", "#a78bfa"];
+  const sel = list.find((i) => i.id === openId) ?? null;
+  const share = (v: number) => (total > 0 ? Math.round((v / total) * 100) : 0);
   return (
     <>
       <div className="k-nw-top">
         <Money value={total} count className="k-nw-big" />
         <div className="k-nw-var"><em>{list.length} {list.length === 1 ? "investimento" : "investimentos"}</em></div>
       </div>
+      {known.length > 0 && (
+        <div className="mb-4 grid grid-cols-3 gap-3">
+          {[["Aplicado", applied, ""], ["Valor atual", current, ""], ["Resultado", gain, gain >= 0 ? "text-emerald-400" : "text-rose-400"]].map(([l, v, c]) => (
+            <div key={String(l)} className="rounded-2xl border border-border bg-surface p-3">
+              <small className="text-[11px] text-muted-foreground">{l}</small>
+              <Money value={Number(v)} className={`mt-1 block text-sm font-semibold ${c}`} />
+              {l === "Resultado" && applied > 0 && <small className={`text-[11px] ${c}`}>{gain >= 0 ? "+" : "−"}{formatPercent(Math.abs(gain) / applied)}</small>}
+            </div>
+          ))}
+        </div>
+      )}
+      {kinds.length > 0 && total > 0 && (
+        <div className="mb-5 rounded-2xl border border-border bg-surface p-4">
+          <small className="text-xs text-muted-foreground">Por tipo</small>
+          <div className="mt-2 flex h-2.5 overflow-hidden rounded-full bg-border">{kinds.map(([k, v], n) => <i key={k} title={k} style={{ width: `${(v / total) * 100}%`, background: palette[n % palette.length] }} />)}</div>
+          <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1.5 text-xs">{kinds.map(([k, v], n) => <span key={k} className="inline-flex items-center gap-1.5"><i className="size-2 rounded-full" style={{ background: palette[n % palette.length] }} />{k} <b>{share(v)}%</b></span>)}</div>
+        </div>
+      )}
       <div className="k-nw-list">
         {list.map((i) => (
-          <div key={i.id} className="k-nw-row">
+          <button key={i.id} type="button" onClick={() => setOpenId(i.id)} className="k-nw-row w-full text-left" aria-label={`Ver detalhes de ${i.name}`}>
             <InstitutionAvatar name={i.institution_name ?? i.name} size={44} />
             <span className="k-nw-name"><b>{i.name}</b><small>{KIND_LABEL[i.kind] ?? "Investimento"}{i.institution_name ? ` · ${i.institution_name}` : ""}</small></span>
-            <span className="k-nw-right"><Money value={i.amount} className="k-nw-v" /><small>{total > 0 ? `${Math.round((toNumber(i.amount) / total) * 100)}%` : ""}</small></span>
-          </div>
+            <span className="k-nw-right"><Money value={i.amount} className="k-nw-v" /><small>{total > 0 ? `${share(toNumber(i.amount))}%` : ""}</small></span>
+          </button>
         ))}
         {!list.length && <p className="k-sp-empty">Nenhum investimento ainda. Conecte uma instituição com investimentos ou registre um manualmente na aba Contas.</p>}
       </div>
+      <Dialog open={!!sel} onOpenChange={(o) => { if (!o) setOpenId(null); }}>
+        <DialogContent className="w-[calc(100%-2rem)] rounded-3xl">
+          {sel && (() => {
+            const ap = sel.invested_amount != null ? toNumber(sel.invested_amount) : null;
+            const g = ap && ap > 0 ? toNumber(sel.amount) - ap : null;
+            const rows: [string, ReactNode][] = [
+              ["Tipo", KIND_LABEL[sel.kind] ?? sel.kind],
+              ["Instituição", sel.institution_name ?? "Não informada"],
+              ["Valor atual", <Money key="a" value={sel.amount} />],
+              ["Valor aplicado", ap != null && ap > 0 ? <Money key="b" value={ap} /> : "Não informado"],
+              ["Resultado", g != null && ap ? <span key="c" className={g >= 0 ? "text-emerald-400" : "text-rose-400"}><Money value={g} /> ({g >= 0 ? "+" : "−"}{formatPercent(Math.abs(g) / ap)})</span> : "Sem dados para calcular"],
+              ["Peso na carteira", `${share(toNumber(sel.amount))}%`],
+              ["Posição em", formatDate(sel.position_date)],
+              ["Origem", sel.source === "open_finance" ? "Instituição conectada" : "Informado por você"],
+            ];
+            return (
+              <>
+                <div className="flex items-center gap-3"><InstitutionAvatar name={sel.institution_name ?? sel.name} size={44} /><div className="min-w-0"><DialogTitle className="truncate">{sel.name}</DialogTitle><DialogDescription>Dados do investimento</DialogDescription></div></div>
+                <dl className="divide-y divide-border text-sm">{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-2.5"><dt className="text-muted-foreground">{k}</dt><dd className="text-right font-medium">{v}</dd></div>)}</dl>
+              </>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
     </>
   );
 }
