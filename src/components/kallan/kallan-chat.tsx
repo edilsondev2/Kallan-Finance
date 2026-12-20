@@ -1,9 +1,9 @@
-import { AgentPicker } from "@/modules/settings/components/agent-picker";
+import { AgentCarousel } from "@/modules/settings/components/agent-picker";
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { LegalLink } from "@/components/kallan/legal";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUp, Briefcase, Check, ChevronRight, Clock, FolderKanban, Gift, Landmark, Mic, Plug, Plus, Receipt, Settings, Sparkles, Square, Users, X } from "lucide-react";
+import { ArrowUp, Briefcase, Check, ChevronRight, Clock, BarChart3, Bot, FolderKanban, Gift, MoreVertical, Landmark, Mic, Plug, Plus, Receipt, Settings, Sparkles, Square, Users, X } from "lucide-react";
 import { useSpeechInput, type SpeechError } from "@/lib/use-speech-input";
 import { toast } from "sonner";
 import { useUserId } from "@/modules/auth/auth-context";
@@ -348,7 +348,7 @@ function ChatOverlay({ messages, setMessages, convId, setConvId, nextId, origin,
   const [think, setThink] = useState<{ steps: string[]; done: number } | null>(null);
   const typing = think !== null;
   const [speakingId, setSpeakingId] = useState<number | null>(null);
-  const [sheet, setSheet] = useState<null | "menu" | "history">(null);
+  const [sheet, setSheet] = useState<null | "menu" | "history" | "agents">(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const timers = useRef<number[]>([]);
@@ -531,9 +531,14 @@ function ChatOverlay({ messages, setMessages, convId, setConvId, nextId, origin,
             <X />
           </button>
           {started && <KallanOrb size={40} state={orbState} className="k-head-orb" glyph />}
-          <button type="button" className="k-icon-btn" onClick={() => setSheet("history")} aria-label="Conversas anteriores">
-            <Clock />
-          </button>
+          <div className="flex items-center gap-1">
+            <button type="button" className="k-icon-btn" onClick={() => setSheet("history")} aria-label="Conversas anteriores">
+              <Clock />
+            </button>
+            <button type="button" className="k-icon-btn" onClick={() => setSheet("menu")} aria-label="Menu da Kallan">
+              <MoreVertical />
+            </button>
+          </div>
         </header>
 
         <div className="k-chat-scroll" ref={scrollRef}>
@@ -634,21 +639,58 @@ function ChatOverlay({ messages, setMessages, convId, setConvId, nextId, origin,
             if (e.target === e.currentTarget) setSheet(null);
           }}
         >
-          <div className="k-sheet" role="dialog" aria-modal="true" aria-label={sheet === "menu" ? "Atalhos" : "Conversas"}>
+          <div className="k-sheet" role="dialog" aria-modal="true" aria-label={sheet === "menu" ? "Menu" : sheet === "agents" ? "Agentes" : "Conversas"}>
             <div className="k-grab" />
             <div className="k-sheet-head">
               <div>
-                <small>{sheet === "menu" ? "Atalhos" : "Histórico"}</small>
-                <h2>{sheet === "menu" ? "O que você quer fazer?" : "Conversas"}</h2>
+                <small>{sheet === "menu" ? "Kallan" : sheet === "agents" ? "Estilo de resposta" : "Histórico"}</small>
+                <h2>{sheet === "menu" ? "Menu" : sheet === "agents" ? "Agentes" : "Conversas"}</h2>
               </div>
               <button type="button" className="k-icon-btn" onClick={() => setSheet(null)} aria-label="Fechar">
                 <X />
               </button>
             </div>
 
-            {sheet === "menu" ? (
+            {sheet === "agents" ? (
+              <>
+                <button type="button" className="k-row" onClick={() => setSheet("menu")}>
+                  <span className="k-tile"><ChevronRight style={{ transform: "rotate(180deg)" }} /></span>
+                  <span className="grow"><b>Voltar ao menu</b></span>
+                </button>
+                <AgentCarousel />
+              </>
+            ) : sheet === "menu" ? (
               <div className="k-menu-list">
-                <AgentPicker compact />
+                <button type="button" className="k-row" onClick={() => setSheet("agents")}>
+                  <span className="k-tile"><Bot /></span>
+                  <span className="grow"><b>Agentes</b><small>Escolha o jeito de a Kallan responder</small></span>
+                  <ChevronRight />
+                </button>
+                <Link to="/integracoes" className="k-row" onClick={onClose}>
+                  <span className="k-tile"><Plug /></span>
+                  <span className="grow"><b>Conexões</b><small>WhatsApp, Gmail e outros (em breve)</small></span>
+                  <ChevronRight />
+                </Link>
+                <Link to="/projetos" className="k-row" onClick={onClose}>
+                  <span className="k-tile"><FolderKanban /></span>
+                  <span className="grow"><b>Projetos</b><small>Viagens, veículo, negócio: valor, prazo e etapas</small></span>
+                  <ChevronRight />
+                </Link>
+                <Link to="/desejos" className="k-row" onClick={onClose}>
+                  <span className="k-tile"><Gift /></span>
+                  <span className="grow"><b>Desejos</b><small>Compras e objetivos que você quer conquistar</small></span>
+                  <ChevronRight />
+                </Link>
+                <Link to="/inteligencia" className="k-row" onClick={onClose}>
+                  <span className="k-tile"><BarChart3 /></span>
+                  <span className="grow"><b>Relatórios e análises</b><small>Resumo do mês, hábitos e análises dos seus projetos</small></span>
+                  <ChevronRight />
+                </Link>
+                <button type="button" className="k-row" onClick={() => setSheet("history")}>
+                  <span className="k-tile"><Clock /></span>
+                  <span className="grow"><b>Conversas anteriores</b><small>Retome uma conversa</small></span>
+                  <ChevronRight />
+                </button>
                 <Link to="/movimentacoes" className="k-row" onClick={onClose}>
                   <span className="k-tile"><Receipt /></span>
                   <span className="grow"><b>Ver movimentações</b><small>Entradas e saídas do mês</small></span>
@@ -657,21 +699,6 @@ function ChatOverlay({ messages, setMessages, convId, setConvId, nextId, origin,
                 <Link to="/open-finance" className="k-row" onClick={onClose}>
                   <span className="k-tile"><Landmark /></span>
                   <span className="grow"><b>Conectar instituição</b><small>Traga outro banco para o app</small></span>
-                  <ChevronRight />
-                </Link>
-                <Link to="/desejos" className="k-row" onClick={onClose}>
-                  <span className="k-tile"><Gift /></span>
-                  <span className="grow"><b>Desejos</b><small>Compras e objetivos que você quer conquistar</small></span>
-                  <ChevronRight />
-                </Link>
-                <Link to="/projetos" className="k-row" onClick={onClose}>
-                  <span className="k-tile"><FolderKanban /></span>
-                  <span className="grow"><b>Projetos</b><small>Viagens, veículo, negócio: valor, prazo e etapas</small></span>
-                  <ChevronRight />
-                </Link>
-                <Link to="/integracoes" className="k-row" onClick={onClose}>
-                  <span className="k-tile"><Plug /></span>
-                  <span className="grow"><b>Integrações</b><small>WhatsApp, Gmail e outros (em breve)</small></span>
                   <ChevronRight />
                 </Link>
                 <Link to="/negocios" className="k-row" onClick={onClose}>
