@@ -8,7 +8,7 @@ import { agentOptions } from '@/modules/planning/queries';
 import { cn } from '@/lib/utils';
 
 /** How the assistant talks to you. Same model and same rules; only the style changes. Saved in your own settings. */
-export function AgentPicker() {
+export function AgentPicker({ compact = false }: { compact?: boolean }) {
   const userId = useUserId();
   const qc = useQueryClient();
   const q = useQuery(agentOptions(userId));
@@ -19,13 +19,14 @@ export function AgentPicker() {
     onError: (e, _a, ctx) => { qc.setQueryData(['ai-agent', userId], ctx?.prev ?? 'kallan'); toast.error(e instanceof Error && e.message.includes('RECURSO_NAO_ATIVADO') ? 'Os estilos do assistente ainda estão sendo ativados na sua conta.' : 'Não foi possível salvar o estilo do assistente.'); },
     onSettled: () => void qc.invalidateQueries({ queryKey: ['ai-agent', userId] }),
   });
+  const Wrap = compact ? 'div' : 'section';
   return (
-    <section className="mt-8 max-w-xl">
-      <SectionTitle title="Assistente" />
-      <div className="surface-card p-4">
+    <Wrap className={compact ? 'px-1 pb-3' : 'mt-8 max-w-xl'}>
+      {!compact && <SectionTitle title="Assistente" />}
+      <div className={compact ? 'rounded-2xl border border-border p-3' : 'surface-card p-4'}>
         <p className="text-sm font-medium">Estilo da Kallan</p>
         <p className="mt-1 text-xs text-muted-foreground">Muda só o jeito de responder. Os números continuam sendo os das suas finanças.</p>
-        <div role="radiogroup" aria-label="Estilo do assistente" className="mt-3 grid gap-2 sm:grid-cols-2">
+        <div role="radiogroup" aria-label="Estilo do assistente" className="mt-3 grid grid-cols-2 gap-2">
           {AGENT_IDS.map((id) => (
             <button key={id} type="button" role="radio" aria-checked={current === id} disabled={q.isPending} onClick={() => current !== id && save.mutate(id)}
               className={cn('press rounded-xl border p-3 text-left', current === id ? 'border-primary bg-surface-2' : 'border-border bg-surface')}>
@@ -35,6 +36,6 @@ export function AgentPicker() {
           ))}
         </div>
       </div>
-    </section>
+    </Wrap>
   );
 }
