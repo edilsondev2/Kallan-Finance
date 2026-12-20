@@ -1,3 +1,4 @@
+import { AgentPicker } from "@/modules/settings/components/agent-picker";
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { LegalLink } from "@/components/kallan/legal";
 import { Link } from "@tanstack/react-router";
@@ -647,6 +648,7 @@ function ChatOverlay({ messages, setMessages, convId, setConvId, nextId, origin,
 
             {sheet === "menu" ? (
               <div className="k-menu-list">
+                <AgentPicker compact />
                 <Link to="/movimentacoes" className="k-row" onClick={onClose}>
                   <span className="k-tile"><Receipt /></span>
                   <span className="grow"><b>Ver movimentações</b><small>Entradas e saídas do mês</small></span>
