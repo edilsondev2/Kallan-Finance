@@ -250,7 +250,6 @@ function RecentRow({ tx }: { tx: Transaction }) {
 }
 
 function CardsTab({ data, onAll }: { data: FinanceData; onAll: () => void }) {
-  const [hide] = useHideValues();
   const p = financialPosition(data.accounts, data.investments, data.invoices, data.cards);
   const cards = data.cards.slice(0, 3);
   const [sel, setSel] = useState<string | null>(null);
@@ -258,8 +257,6 @@ function CardsTab({ data, onAll }: { data: FinanceData; onAll: () => void }) {
   const sorted = useMemo(() => [...data.transactions].sort((a, b) => (a.occurred_on < b.occurred_on ? 1 : -1)), [data.transactions]);
   // Bill payments received belong to the invoices (Carteira), not to the list of purchases: showing them here repeated the same information.
   const recent = useMemo(() => sorted.filter((t) => (card ? t.card_id === card.id : t.card_id != null) && !(t.type === "payment" && t.direction === "in" && /pagamento/i.test(t.description))).slice(0, 8), [sorted, card]);
-  const openInvoice = card ? data.invoices.filter((i) => i.card_id === card.id && i.status !== "paid").sort((a, b) => ((a.due_date ?? "") < (b.due_date ?? "") ? 1 : -1))[0] : undefined;
-  const used = card && card.credit_limit != null && card.available_limit != null ? Math.max(0, toNumber(card.credit_limit) - toNumber(card.available_limit)) : null;
   return (
     <>
       <Link to="/carteira" className="k-wallet" aria-label="Ver cartões e faturas">
@@ -291,10 +288,10 @@ function CardsTab({ data, onAll }: { data: FinanceData; onAll: () => void }) {
       )}
 
       {card && (
-        <div className="k-card-sum">
-          <div><small>Fatura em aberto</small>{openInvoice ? <Money value={openInvoice.amount} /> : <b>Sem fatura em aberto</b>}{openInvoice?.due_date && <em>vence {formatDate(openInvoice.due_date, { day: "2-digit", month: "short" })}</em>}</div>
-          <div><small>Limite usado</small>{used !== null ? <Money value={used} /> : <b>—</b>}{card.credit_limit != null && <em>de {hide ? "R$ ••••••" : formatBRL(card.credit_limit)}</em>}</div>
-        </div>
+        <Link to="/carteira" className="k-card-sum" aria-label="Ver limite e faturas">
+          <small>Limite, fatura e vencimento do {card.institution_name ?? card.name} ficam em Patrimônio</small>
+          <em>Ver <ChevronRight /></em>
+        </Link>
       )}
 
       <div className="k-sp-sec">

@@ -1,4 +1,3 @@
-import { AgentCarousel } from "@/modules/settings/components/agent-picker";
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { LegalLink } from "@/components/kallan/legal";
 import { Link } from "@tanstack/react-router";
@@ -348,7 +347,7 @@ function ChatOverlay({ messages, setMessages, convId, setConvId, nextId, origin,
   const [think, setThink] = useState<{ steps: string[]; done: number } | null>(null);
   const typing = think !== null;
   const [speakingId, setSpeakingId] = useState<number | null>(null);
-  const [sheet, setSheet] = useState<null | "menu" | "history" | "agents">(null);
+  const [sheet, setSheet] = useState<null | "menu" | "history">(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const timers = useRef<number[]>([]);
@@ -639,33 +638,25 @@ function ChatOverlay({ messages, setMessages, convId, setConvId, nextId, origin,
             if (e.target === e.currentTarget) setSheet(null);
           }}
         >
-          <div className="k-sheet" role="dialog" aria-modal="true" aria-label={sheet === "menu" ? "Menu" : sheet === "agents" ? "Agentes" : "Conversas"}>
+          <div className="k-sheet" role="dialog" aria-modal="true" aria-label={sheet === "menu" ? "Menu" : "Conversas"}>
             <div className="k-grab" />
             <div className="k-sheet-head">
               <div>
-                <small>{sheet === "menu" ? "Kallan" : sheet === "agents" ? "Estilo de resposta" : "Histórico"}</small>
-                <h2>{sheet === "menu" ? "Menu" : sheet === "agents" ? "Agentes" : "Conversas"}</h2>
+                <small>{sheet === "menu" ? "Kallan" : "Histórico"}</small>
+                <h2>{sheet === "menu" ? "Menu" : "Conversas"}</h2>
               </div>
               <button type="button" className="k-icon-btn" onClick={() => setSheet(null)} aria-label="Fechar">
                 <X />
               </button>
             </div>
 
-            {sheet === "agents" ? (
-              <>
-                <button type="button" className="k-row" onClick={() => setSheet("menu")}>
-                  <span className="k-tile"><ChevronRight style={{ transform: "rotate(180deg)" }} /></span>
-                  <span className="grow"><b>Voltar ao menu</b></span>
-                </button>
-                <AgentCarousel />
-              </>
-            ) : sheet === "menu" ? (
+            {sheet === "menu" ? (
               <div className="k-menu-list">
-                <button type="button" className="k-row" onClick={() => setSheet("agents")}>
+                <Link to="/agentes" className="k-row" onClick={onClose}>
                   <span className="k-tile"><Bot /></span>
                   <span className="grow"><b>Agentes</b><small>Escolha o jeito de a Kallan responder</small></span>
                   <ChevronRight />
-                </button>
+                </Link>
                 <Link to="/integracoes" className="k-row" onClick={onClose}>
                   <span className="k-tile"><Plug /></span>
                   <span className="grow"><b>Conexões</b><small>WhatsApp, Gmail e outros (em breve)</small></span>
