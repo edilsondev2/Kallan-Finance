@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo , Fragment } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Check, FolderKanban, Pencil, Plus, RotateCcw } from 'lucide-react';
@@ -130,7 +130,8 @@ function ProjectCard({ p, steps }: { p: Project; steps: ProjectStep[] }) {
   );
 }
 
-export function ProjectsPage() {
+export function ProjectsPage({ embedded = false }: { embedded?: boolean } = {}) {
+  const Wrap = embedded ? Fragment : Page;
   const userId = useUserId();
   const q = useQuery(projectsOptions(userId));
   const grouped = useMemo(() => {
@@ -140,7 +141,7 @@ export function ProjectsPage() {
     return { byProject, list };
   }, [q.data]);
   return (
-    <Page>
+    <Wrap>
       <PageHeader title="Projetos" eyebrow="Objetivos maiores" description="Viagens, um carro, abrir um negócio: organize valor, prazo e etapas em um só lugar."
         actions={<ProjectForm><Button><Plus /> Novo projeto</Button></ProjectForm>} />
       {q.isPending ? <LoadingCards count={2} /> : q.isError ? (q.error instanceof Error && q.error.message.includes(NOT_READY) ? <EmptyState icon={FolderKanban} title="Em ativação" description="Este recurso ainda está sendo ativado na sua conta. Volte em breve." /> : <ErrorState onRetry={() => void q.refetch()} />) : !grouped.list.length ? (
@@ -148,6 +149,6 @@ export function ProjectsPage() {
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">{grouped.list.map((p) => <ProjectCard key={p.id} p={p} steps={grouped.byProject.get(p.id) ?? []} />)}</div>
       )}
-    </Page>
+    </Wrap>
   );
 }
