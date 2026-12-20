@@ -260,7 +260,7 @@ export function Overview() {
           <h2>Gastos de {monthName(anchor).replace(/^./, (c) => c.toUpperCase())}{anchor.getFullYear() !== now.getFullYear() ? ` de ${anchor.getFullYear()}` : ""}</h2>
           <div className="k-mseg" role="group" aria-label="Escolher o mês dos gastos">
             <button type="button" aria-label="Mês anterior" disabled={monthsBack >= oldest} onClick={() => setMonthsBack((n) => Math.min(oldest, n + 1))}><ChevronLeft /></button>
-            <button type="button" className="k-mseg-now" disabled={monthsBack === 0} onClick={() => setMonthsBack(0)}>Este mês</button>
+            <button type="button" className="k-mseg-now" disabled={monthsBack === 0} onClick={() => setMonthsBack(0)} title={monthsBack === 0 ? undefined : "Voltar para este mês"}>{monthsBack === 0 ? "Este mês" : `${monthName(anchor).replace(/^./, (c) => c.toUpperCase())}${anchor.getFullYear() !== now.getFullYear() ? ` ${anchor.getFullYear()}` : ""}`}</button>
             <button type="button" aria-label="Próximo mês" disabled={monthsBack === 0} onClick={() => setMonthsBack((n) => Math.max(0, n - 1))}><ChevronRight /></button>
           </div>
         </div>
