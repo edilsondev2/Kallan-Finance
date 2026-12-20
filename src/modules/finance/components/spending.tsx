@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/compone
 import { Page, PageHeader } from "@/components/kallan/page";
 import { DemoBadge } from "@/components/kallan/badges";
 import { Money } from "@/components/kallan/money";
+import { CreditCardFace } from "@/components/kallan/credit-card-face";
 import { InstitutionAvatar } from "@/components/kallan/institution-avatar";
 import { CategoryIcon, categoryColor } from "@/components/kallan/category-icon";
 import { TxLogo } from "@/components/kallan/tx-logo";
@@ -134,32 +135,37 @@ function CategoriesTab({ data, onOpenCategory }: { data: FinanceData; onOpenCate
   const [editing, setEditing] = useState<CategorySlice | null>(null);
   return (
     <>
-      <Donut slices={slices}>
-        <div className="k-donut-month">
-          <button type="button" aria-label="Mês anterior" onClick={() => setMonth(prevMonth(month))}><ChevronLeft /></button>
-          <span>{monthName(month)}</span>
-          <button type="button" aria-label="Próximo mês" disabled={sameMonth(month, now)} onClick={() => setMonth(nextMonth(month))}><ChevronRight /></button>
+      <div className="relative mb-5 overflow-hidden rounded-3xl border border-border bg-surface px-4 pb-6 pt-4">
+        <div aria-hidden className="pointer-events-none absolute left-1/2 top-24 size-72 -translate-x-1/2 rounded-full bg-primary/15 blur-3xl" />
+        <div className="relative mb-3 flex items-center justify-center gap-1">
+          <button type="button" aria-label="Mês anterior" onClick={() => setMonth(prevMonth(month))} className="press flex size-9 items-center justify-center rounded-full border border-border"><ChevronLeft className="size-4" /></button>
+          <span className="min-w-36 text-center text-sm font-semibold capitalize">{monthName(month)}</span>
+          <button type="button" aria-label="Próximo mês" disabled={sameMonth(month, now)} onClick={() => setMonth(nextMonth(month))} className="press flex size-9 items-center justify-center rounded-full border border-border disabled:opacity-30"><ChevronRight className="size-4" /></button>
         </div>
-        <Money value={total} className="k-donut-total" />
-        <small>
-          {change === null ? "gastos do mês" : `${change >= 0 ? "+" : "−"}${formatPercent(Math.abs(change))} vs. mês anterior`}
-        </small>
-      </Donut>
+        <Donut slices={slices}>
+          <small className="text-xs text-muted-foreground">Total gasto</small>
+          <Money value={total} className="k-donut-total" />
+          <small className={change === null ? "text-muted-foreground" : change > 0 ? "text-rose-400" : "text-emerald-400"}>
+            {change === null ? "no mês" : `${change >= 0 ? "+" : "−"}${formatPercent(Math.abs(change))} vs. mês anterior`}
+          </small>
+        </Donut>
+      </div>
 
       {slices.length ? (
-        <div className="k-cat-list">
-          <div className="k-cat-head"><span>Categorias</span><span>Gasto</span><span /></div>
+        <div className="space-y-3">
+          <h2 className="text-label text-muted-foreground">Por categoria</h2>
           {slices.map((c) => {
             const limit = c.categoryId ? limits[c.categoryId] : undefined;
             const used = limit ? c.total / limit : null;
             return (
-              <div key={c.categoryId ?? "none"} className="k-cat-wrap">
-                <button type="button" className="k-cat-row" onClick={() => onOpenCategory(c.categoryId)}>
-                  <CategoryIcon icon={c.icon} color={c.color} className="size-11 rounded-2xl" />
-                  <span className="k-cat-name"><b>{c.name}</b><small>{c.count} {c.count === 1 ? "movimentação" : "movimentações"} · {Math.round(c.share * 100)}% do mês</small></span>
-                  <Money value={c.total} className="k-cat-v" />
-                  <ChevronRight className="k-cat-go" />
+              <div key={c.categoryId ?? "none"} className="rounded-2xl border border-border bg-surface p-4">
+                <button type="button" className="press flex w-full items-center gap-3 text-left" onClick={() => onOpenCategory(c.categoryId)}>
+                  <CategoryIcon icon={c.icon} color={c.color} className="size-11 shrink-0 rounded-2xl" />
+                  <span className="min-w-0 flex-1"><b className="block truncate text-sm">{c.name}</b><small className="text-xs text-muted-foreground">{c.count} {c.count === 1 ? "movimentação" : "movimentações"} · {Math.round(c.share * 100)}% do mês</small></span>
+                  <Money value={c.total} className="text-sm font-semibold" />
+                  <ChevronRight className="size-4 text-muted-foreground" />
                 </button>
+                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-border"><i className="block h-full rounded-full transition-all duration-700" style={{ width: `${Math.max(3, c.share * 100)}%`, background: categoryColor(c.color) }} /></div>
                 {canBudget && c.categoryId && (
                   <div className="k-cat-budget">
                     {limit && used !== null ? (
@@ -279,11 +285,9 @@ function CardsTab({ data, onAll }: { data: FinanceData; onAll: () => void }) {
           <Money value={p.obligations} className="text-3xl font-bold text-white" />
           <small className="text-xs text-white/70">{data.cards.length > 1 ? "Deslize para ver cada cartão" : "Todas as compras no cartão"}</small>
         </div>
-        {data.cards.map((c, i) => (
-          <div key={c.id} role="tab" aria-selected={sel === c.id} className="relative flex h-40 w-[84%] shrink-0 snap-center flex-col justify-between overflow-hidden rounded-3xl p-5 text-white shadow-lg" style={{ background: CARD_TINTS[i % CARD_TINTS.length] }}>
-            <div className="flex items-center gap-2"><InstitutionAvatar name={c.institution_name ?? c.name} size={28} /><b className="text-sm">{c.institution_name ?? c.name}</b></div>
-            <span className="text-lg font-semibold tracking-[0.2em]">{c.last_four ? `•••• ${c.last_four}` : c.name}</span>
-            <small className="text-xs text-white/80">Toque em Ver abaixo para limite e fatura</small>
+        {data.cards.map((c) => (
+          <div key={c.id} role="tab" aria-selected={sel === c.id} className="w-[84%] shrink-0 snap-center">
+            <CreditCardFace institution={c.institution_name} name={c.name} lastFour={c.last_four} className="aspect-auto h-40" />
           </div>
         ))}
       </div>
@@ -325,13 +329,13 @@ function StatsTab({ data }: { data: FinanceData }) {
     const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const from = period === "month" ? iso(new Date(now.getFullYear(), now.getMonth(), 1)) : iso(new Date(now.getTime() - (period === "30d" ? 30 : 90) * 86400000));
     const names = new Map(data.categories.map((c) => [c.id, c]));
-    const acc = new Map<string, { label: string; total: number; count: number; color?: string | null }>();
+    const acc = new Map<string, { label: string; total: number; count: number; color?: string | null; icon?: string }>();
     for (const t of data.transactions) {
       if (t.direction !== "out" || !countsAsFlow(t) || t.occurred_on < from) continue;
       const cat = t.category_id ? names.get(t.category_id) : undefined;
       const shop = metric === "shop-value";
       const key = shop ? t.description.trim().toUpperCase() : t.category_id ?? "none";
-      const slot = acc.get(key) ?? { label: shop ? t.description.trim() : cat?.name ?? "Sem categoria", total: 0, count: 0, color: shop ? null : cat?.color };
+      const slot = acc.get(key) ?? { label: shop ? t.description.trim() : cat?.name ?? "Sem categoria", total: 0, count: 0, color: shop ? null : cat?.color, icon: shop ? undefined : cat?.icon };
       slot.total += toNumber(t.amount); slot.count += 1; acc.set(key, slot);
     }
     const list = [...acc.values()].sort((a, b) => (metric === "cat-count" ? b.count - a.count : b.total - a.total));
@@ -346,10 +350,11 @@ function StatsTab({ data }: { data: FinanceData }) {
   return (
     <>
       {seg(PERIODS, period, setPeriod as (v: never) => void, "Período")}
-      <div className="mb-5 rounded-3xl border border-border bg-surface p-5">
-        <small className="text-xs text-muted-foreground">Total gasto no período</small>
-        <Money value={rows.all} className="mt-1 block text-3xl font-bold" />
-        <small className="mt-1 block text-xs text-muted-foreground">Não inclui pagamento de fatura nem transferências entre contas.</small>
+      <div className="relative mb-5 overflow-hidden rounded-3xl border border-border bg-surface p-6">
+        <div aria-hidden className="pointer-events-none absolute -right-10 -top-14 size-48 rounded-full bg-primary/25 blur-3xl" />
+        <small className="relative text-xs text-muted-foreground">Total gasto no período</small>
+        <Money value={rows.all} className="relative mt-1 block text-4xl font-bold tracking-tight" />
+        <small className="relative mt-2 block text-xs text-muted-foreground">Não inclui pagamento de fatura nem transferências entre contas.</small>
       </div>
       {seg(METRICS, metric, setMetric as (v: never) => void, "Ordenar por")}
       {rows.list.length ? (
@@ -360,7 +365,7 @@ function StatsTab({ data }: { data: FinanceData }) {
             return (
               <li key={`${r.label}-${i}`} className="rounded-2xl border border-border bg-surface p-4">
                 <div className="mb-2 flex items-center justify-between gap-3 text-sm">
-                  <span className="flex min-w-0 items-center gap-2"><b className="w-5 text-xs text-muted-foreground">{i + 1}</b><span className="truncate font-medium">{r.label}</span></span>
+                  <span className="flex min-w-0 items-center gap-3">{r.icon ? <CategoryIcon icon={r.icon} color={r.color ?? "slate"} className="size-9 shrink-0 rounded-xl" /> : <b className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-xs text-primary">{i + 1}</b>}<span className="truncate font-medium">{r.label}</span></span>
                   {metric === "cat-count" ? <b>{r.count} {r.count === 1 ? "compra" : "compras"}</b> : <Money value={r.total} className="font-semibold" />}
                 </div>
                 <div className="h-2 overflow-hidden rounded-full bg-border"><i className="block h-full rounded-full transition-all duration-700" style={{ width: `${Math.max(3, share * 100)}%`, background: r.color ? categoryColor(r.color) : "var(--primary)" }} /></div>

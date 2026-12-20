@@ -1,6 +1,8 @@
 import { useMemo, useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import { FinanceEditor, DeleteRecord } from "./editor";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "@/components/ui/dialog";
-import { ArrowUpRight, ArrowDownRight, CreditCard, Landmark, TrendingUp } from "lucide-react";
+import { Plus, Pencil, ArrowUpRight, ArrowDownRight, CreditCard, Landmark, TrendingUp } from "lucide-react";
 import { Page, PageHeader } from "@/components/kallan/page";
 import { DemoBadge } from "@/components/kallan/badges";
 import { Money } from "@/components/kallan/money";
@@ -137,6 +139,7 @@ function InvestTab({ data }: { data: FinanceData }) {
         <Money value={total} count className="k-nw-big" />
         <div className="k-nw-var"><em>{list.length} {list.length === 1 ? "investimento" : "investimentos"}</em></div>
       </div>
+      <div className="mb-4 flex justify-end"><FinanceEditor entity="investment"><Button size="sm" variant="outline"><Plus /> Novo investimento</Button></FinanceEditor></div>
       {known.length > 0 && (
         <div className="mb-4 grid grid-cols-3 gap-3">
           {[["Aplicado", applied, ""], ["Valor atual", current, ""], ["Resultado", gain, gain >= 0 ? "text-emerald-400" : "text-rose-400"]].map(([l, v, c]) => (
@@ -183,6 +186,7 @@ function InvestTab({ data }: { data: FinanceData }) {
             return (
               <>
                 <div className="flex items-center gap-3"><InstitutionAvatar name={sel.institution_name ?? sel.name} size={44} /><div className="min-w-0"><DialogTitle className="truncate">{sel.name}</DialogTitle><DialogDescription>Dados do investimento</DialogDescription></div></div>
+                {sel.source === "manual" && <div className="flex gap-2"><FinanceEditor entity="investment" initial={sel}><Button size="sm" variant="outline"><Pencil /> Editar</Button></FinanceEditor><DeleteRecord entity="investment" id={sel.id} /></div>}
                 <dl className="divide-y divide-border text-sm">{rows.map(([k, v]) => <div key={k} className="flex justify-between gap-4 py-2.5"><dt className="text-muted-foreground">{k}</dt><dd className="text-right font-medium">{v}</dd></div>)}</dl>
               </>
             );
