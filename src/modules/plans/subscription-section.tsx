@@ -9,6 +9,10 @@ import friendsPhoto from "@/assets/plans/friends.jpg.asset.json";
 import couplePhoto from "@/assets/plans/couple.jpg.asset.json";
 import seasidePhoto from "@/assets/plans/seaside.jpg.asset.json";
 import { PLANS, PLAN_ORDER, type PlanId } from "./plans";
+import { getBilling, startCheckout, cancelSubscription, requestRefund } from "@/modules/billing/billing.functions";
+import { isValidCpfCnpj } from "@/modules/billing/asaas.logic";
+import { useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { myPlanOptions } from "./plan-queries";
 
 const price = (n: number) => (n === 0 ? "R$ 0" : `R$ ${n.toFixed(2).replace(".", ",")}`);
@@ -108,7 +112,9 @@ function PlansScreen({ onClose }: { onClose: () => void }) {
             <ul className="mt-5 grid gap-3 border-t border-border pt-5 text-sm leading-relaxed">
               {p.highlights.map((h) => <li key={h} className="flex gap-3"><Check className="mt-1 size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><span>{h}</span></li>)}
             </ul>
-            <Button type="button" variant="secondary" disabled className="mt-6 w-full disabled:opacity-100">{current ? "Plano ativo" : sel === "free" ? "Incluído em todas as contas" : "Contratação em breve"}</Button>
+            {sel === "free" || current
+              ? <Button type="button" variant="secondary" disabled className="mt-6 w-full disabled:opacity-100">{current ? "Plano ativo" : "Incluído em todas as contas"}</Button>
+              : <Checkout plan={sel as "start" | "pro"} />}
           </div>
         </section>
 
@@ -118,13 +124,61 @@ function PlansScreen({ onClose }: { onClose: () => void }) {
           <svg viewBox="0 0 100 2" preserveAspectRatio="none" className="mt-3 h-1 w-full overflow-hidden rounded-full" aria-hidden="true"><path d="M0 1H100" stroke="var(--surface-3)" strokeWidth="2" /><path d={`M0 1H${ratio * 100}`} stroke={ent.aiRemaining === 0 ? "var(--destructive)" : "var(--brand)"} strokeWidth="2" /></svg>
           <p className="mt-2 text-xs text-muted-foreground">Renova em {day(ent.cycleEnd)}. Só conta resposta entregue.</p>
         </section>}
+        <ManageBilling />
         {q.isError && <p role="alert" className="mx-5 mt-5 text-sm text-destructive">Não foi possível carregar seu plano atual. Tente novamente mais tarde.</p>}
         <footer className="px-5 pt-5 text-center sm:px-8">
           <p className="flex items-center justify-center gap-2 text-xs text-muted-foreground"><ShieldCheck className="size-4 shrink-0" /> Open Finance completo em todos os planos.</p>
-          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Valores mensais. A contratação dos planos pagos ainda não está disponível.<br /><LegalLink doc="termos">Termos de uso</LegalLink> · <LegalLink doc="privacidade">Política de privacidade</LegalLink> · <LegalLink doc="ia">Sobre a Kallan IA</LegalLink></p>
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">Valores mensais. Pagamento por Pix, boleto ou cartão, processado pelo Asaas. Cancele quando quiser e, em até 7 dias após o pagamento, peça o reembolso aqui mesmo.<br /><LegalLink doc="termos">Termos de uso</LegalLink> · <LegalLink doc="privacidade">Política de privacidade</LegalLink> · <LegalLink doc="ia">Sobre a Kallan IA</LegalLink></p>
         </footer>
         </div>
       </div>
     </div>
+  );
+}
+
+function Checkout({ plan }: { plan: "start" | "pro" }) {
+  const [asking, setAsking] = useState(false);
+  const [doc, setDoc] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [err, setErr] = useState("");
+  async function go() {
+    setErr("");
+    if (!isValidCpfCnpj(doc)) return setErr("CPF ou CNPJ inválido. Confira os números.");
+    setBusy(true);
+    try { const r = await startCheckout({ data: { plan, cpfCnpj: doc } }); window.location.href = r.url; }
+    catch (e) { setErr(e instanceof Error ? e.message : "Não foi possível iniciar o pagamento."); setBusy(false); }
+  }
+  if (!asking) return <Button type="button" className="mt-6 w-full" onClick={() => setAsking(true)}>Assinar {PLANS[plan].name} · {price(PLANS[plan].priceBrl)}/mês</Button>;
+  return (
+    <div className="mt-6 rounded-2xl border border-border p-4">
+      <label htmlFor="cpf" className="text-sm font-medium">CPF ou CNPJ para a cobrança</label>
+      <input id="cpf" inputMode="numeric" autoComplete="off" value={doc} onChange={(e) => setDoc(e.target.value)} placeholder="Somente números" className="mt-2 h-11 w-full rounded-xl border border-border bg-transparent px-3 text-sm" />
+      <p className="mt-2 text-xs text-muted-foreground">Enviado só ao Asaas para emitir a cobrança; o Kallan não guarda esse número. Você escolhe Pix, boleto ou cartão na próxima tela.</p>
+      {err && <p role="alert" className="mt-2 text-sm text-destructive">{err}</p>}
+      <div className="mt-3 flex gap-2"><Button type="button" variant="outline" onClick={() => setAsking(false)} disabled={busy}>Voltar</Button><Button type="button" className="flex-1" onClick={() => void go()} disabled={busy}>{busy ? "Abrindo pagamento…" : "Ir para o pagamento"}</Button></div>
+    </div>
+  );
+}
+
+function ManageBilling() {
+  const userId = useUserId();
+  const qc = useQueryClient();
+  const q = useQuery({ queryKey: ["billing", userId], queryFn: () => getBilling(), retry: false, staleTime: 30_000 });
+  const [busy, setBusy] = useState<"" | "cancel" | "refund">("");
+  const b = q.data;
+  if (!b || !b.paid) return null;
+  const done = async (fn: () => Promise<unknown>, kind: "cancel" | "refund", ok: string) => {
+    setBusy(kind);
+    try { await fn(); toast.success(ok); await qc.invalidateQueries(); } catch (e) { toast.error(e instanceof Error ? e.message : "Não foi possível concluir."); } finally { setBusy(""); }
+  };
+  return (
+    <section aria-label="Gerenciar assinatura" className="mx-5 mt-6 rounded-2xl border border-border p-4 sm:mx-8">
+      <p className="text-sm font-semibold">Sua assinatura</p>
+      {b.periodEnd && <p className="mt-1 text-xs text-muted-foreground">Acesso garantido até {day(b.periodEnd)}.</p>}
+      <div className="mt-3 flex flex-wrap gap-2">
+        {b.canCancel && <Button type="button" variant="outline" size="sm" disabled={!!busy} onClick={() => { if (window.confirm("Cancelar a assinatura? Você mantém o acesso até o fim do período já pago e nada mais é cobrado.")) void done(() => cancelSubscription(), "cancel", "Assinatura cancelada. Nada mais será cobrado."); }}>{busy === "cancel" ? "Cancelando…" : "Cancelar assinatura"}</Button>}
+        {b.refundUntil && <Button type="button" variant="outline" size="sm" disabled={!!busy} onClick={() => { if (window.confirm("Pedir reembolso do último pagamento? Seu plano volta para o Free agora.")) void done(() => requestRefund(), "refund", "Reembolso solicitado. O valor volta pela mesma forma de pagamento."); }}>{busy === "refund" ? "Solicitando…" : `Pedir reembolso (até ${day(b.refundUntil)})`}</Button>}
+      </div>
+    </section>
   );
 }

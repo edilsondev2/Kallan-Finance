@@ -58,3 +58,14 @@ Caminho recomendado:
 
 ## Dados que você precisa informar antes de publicar (não inventei)
 Razão social/CNPJ do responsável pelo app, e-mail do encarregado (DPO) e canal de atendimento: a Política de privacidade da LGPD deve trazê-los. Peça revisão jurídica dos textos em `src/components/kallan/legal.tsx`.
+
+
+## Asaas (cobrança no site/PWA) — implementado em 21/12/2026
+- **Assinar**: Perfil > Planos > Assinar. Pede CPF/CNPJ (validado, enviado só ao Asaas, não gravado), cria cliente + assinatura mensal (`billingType: UNDEFINED`: o cliente escolhe Pix, boleto ou cartão) e abre o link de pagamento do Asaas. `externalReference` = `userId|plano`.
+- **Webhook**: `POST /api/public/hooks/asaas`. Exige o cabeçalho `asaas-access-token` igual ao segredo `ASAAS_WEBHOOK_TOKEN` (mín. 16 caracteres); sem ele responde 503. O pagamento é relido na API do Asaas antes de qualquer mudança; só libera o plano se o valor bater com o preço do plano. `PAYMENT_CONFIRMED`/`PAYMENT_RECEIVED` ativam por 1 mês (idempotente por pagamento); `PAYMENT_OVERDUE` volta ao Free; `PAYMENT_REFUNDED` e chargeback cancelam.
+- **Reembolso automático**: até 7 dias após o pagamento (CDC art. 49), botão no app chama `POST /payments/{id}/refund`, cancela a assinatura e volta ao Free. Depois de 7 dias: suporte.
+- **Cancelar**: para as próximas cobranças; o acesso continua até o fim do período pago.
+- **Segredos (Lovable > Secrets)**: `ASAAS_API_KEY` (chave; sandbox se contiver `_hmlg_`, senão produção) e `ASAAS_WEBHOOK_TOKEN` (qualquer texto longo e aleatório; o mesmo valor vai no painel do Asaas).
+- **No painel do Asaas** (Integrações > Webhooks): URL `https://kallanfinance.lovable.app/api/public/hooks/asaas`, token igual ao `ASAAS_WEBHOOK_TOKEN`, versão de API v3, fila ativada e eventos de cobrança (PAYMENT_CONFIRMED, PAYMENT_RECEIVED, PAYMENT_OVERDUE, PAYMENT_REFUNDED, PAYMENT_CHARGEBACK_REQUESTED).
+- **Não use dentro de app publicado em loja** (Play/App Store): vale só para o site/PWA. Ver a seção "Cobrança nas lojas" acima.
+- Código: `src/modules/billing/` (regras puras testadas em `src/test/asaas.test.ts`).
