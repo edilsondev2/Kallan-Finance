@@ -8,7 +8,7 @@ type Section = { h: string; p: string[] };
 const DOCS: Record<Doc, { title: string; intro: string; sections: Section[] }> = {
   termos: {
     title: "Termos de uso",
-    intro: "Versão preliminar, atualizada em 05/12/2026. Ao usar o Kallan Finance você concorda com as regras abaixo.",
+    intro: "Versão preliminar, atualizada em 21/12/2026. Ao usar o Kallan Finance você concorda com as regras abaixo.",
     sections: [
       { h: "O que é o Kallan", p: ["Um aplicativo de organização financeira pessoal. Ele reúne e mostra seus dados (contas, cartões, investimentos, movimentações e metas) para você se planejar melhor."] },
       { h: "O que o Kallan não é", p: ["O Kallan não é banco, corretora, consultoria de investimentos nem assessoria jurídica ou tributária. Nenhum conteúdo do app é recomendação de compra, venda ou contratação de produto financeiro."] },
@@ -17,6 +17,7 @@ const DOCS: Record<Doc, { title: string; intro: string; sections: Section[] }> =
       { h: "Precisão dos números", p: ["Os valores vêm do que você cadastra e do que as instituições informam via Open Finance. Podem haver atrasos, diferenças de arredondamento ou dados incompletos. Confira sempre no app ou site oficial do seu banco antes de decisões importantes."] },
       { h: "Kallan Intelligence (IA)", p: ["As respostas são geradas por inteligência artificial a partir dos seus números. A IA pode errar e não substitui um profissional."] },
       { h: "Planos", p: ["O Kallan tem três planos: Free (R$ 0, 5 respostas de IA por mês), Start (R$ 49,90 por mês, 30 respostas e análises de gastos, categorias, variações, recomendações e evolução das metas) e Pro (R$ 99,90 por mês, 100 respostas e diagnóstico completo, plano de ação, projeções, simulações, padrões e relatório avançado). Todas as contas começam no Free. A contratação dos planos pagos ainda não está disponível; quando estiver, o preço final, a cobrança, a renovação e o cancelamento serão informados antes da contratação, e você só passa a ter um plano pago após a confirmação do pagamento. Nos aplicativos baixados em lojas (como a Google Play), a cobrança e o cancelamento serão feitos pelo sistema de pagamentos da própria loja, conforme as regras dela.", "O Open Finance é oferecido em todos os planos. Na fase de testes, o número de instituições conectadas ao mesmo tempo pode ser limitado, e avisaremos no app quando isso mudar."] },
+      { h: "Agentes, desejos, projetos e integrações", p: ["Os agentes (Kallan, Analista, Planejador e Estrategista) mudam só o estilo das respostas da IA; os números continuam sendo os seus. Desejos e projetos são anotações de planejamento feitas por você, sem garantia de resultado. As integrações com outros aplicativos (WhatsApp, Gmail, Google Calendar, Google Docs, Canva e Evernote) ainda não estão disponíveis; quando forem lançadas, só funcionarão com a sua autorização."] },
       { h: "Limite de respostas de IA", p: ["Cada plano tem um número de respostas de IA por mês. Conta apenas a resposta entregue com sucesso: erros e a consulta ao histórico não consomem. O limite do Free renova no dia 1º de cada mês (horário de Brasília); o dos planos pagos renova junto com o período de cobrança. Respostas não usadas não acumulam para o ciclo seguinte."] },
       { h: "Análises dos planos", p: ["As análises de Start e Pro (comparações, projeções, simulações e planos de ação) são estimativas calculadas a partir dos seus próprios registros. Não são promessa de resultado nem recomendação de investimento."] },
       { h: "Encerramento", p: ["Você pode apagar sua conta e seus dados a qualquer momento em Perfil. Estes termos podem mudar; avisaremos no app sobre mudanças relevantes."] },
@@ -24,12 +25,16 @@ const DOCS: Record<Doc, { title: string; intro: string; sections: Section[] }> =
   },
   privacidade: {
     title: "Política de privacidade",
-    intro: "Versão preliminar, atualizada em 05/12/2026, conforme a LGPD (Lei 13.709/2018).",
+    intro: "Versão preliminar, atualizada em 21/12/2026, conforme a LGPD (Lei 13.709/2018).",
     sections: [
       { h: "Quais dados usamos", p: ["Dados de cadastro (nome, e-mail), dados financeiros que você informa e dados que você autoriza receber das suas instituições via Open Finance (contas, saldos, cartões, investimentos e transações). Também guardamos o seu plano, a contagem mensal de respostas de IA usadas (para aplicar os limites do plano) e o histórico das suas conversas com a Kallan IA, que você pode consultar no app."] },
       { h: "Para que usamos", p: ["Somente para mostrar seu painel, gerar alertas e resumos e responder suas perguntas no Kallan Intelligence. Não vendemos seus dados e não os usamos para publicidade de terceiros."] },
       { h: "Com quem compartilhamos", p: ["Com provedores que operam o serviço: o provedor Open Finance (para ler seus dados com sua autorização), a hospedagem e banco de dados, o provedor de IA (que recebe apenas um resumo dos seus números e o histórico recente da conversa para responder suas perguntas) e, quando existir contratação de planos pagos, a loja de aplicativos ou o provedor de pagamento. O Kallan não guarda número de cartão; os dados de cobrança ficam com a loja ou o provedor de pagamento."] },
       { h: "Por quanto tempo guardamos", p: ["Enquanto sua conta existir. Ao excluir a conta, seus dados e conversas são removidos do Kallan. O provedor Open Finance e os demais provedores seguem as próprias regras de retenção, e o consentimento bancário é encerrado junto com a conta. Registros mínimos de cobrança (sem dados pessoais além de identificadores) podem ser mantidos quando a lei exigir."] },
+      { h: "Login com Google ou Apple", p: ["Se você entrar com Google ou Apple, recebemos do provedor apenas o necessário para criar a conta (nome e e-mail, que a Apple pode ocultar). Não recebemos a senha da sua conta Google ou Apple."] },
+      { h: "Agentes, desejos e projetos", p: ["O agente escolhido, seus desejos (nome, valor, prioridade, prazo) e seus projetos (nome, valor, prazo e etapas) ficam salvos na sua conta, visíveis apenas para você. Para a IA responder com contexto, um resumo desses itens (títulos, valores e prazos) é enviado ao provedor de IA junto com o resumo dos seus números. Esses dados entram na cópia que você pode baixar e são apagados com a conta."] },
+      { h: "Voz e armazenamento no aparelho", p: ["A voz de apresentação dos agentes usa a síntese de voz do próprio aparelho; nenhum áudio seu é gravado ou enviado. Guardamos no aparelho apenas preferências simples, como ligar ou desligar essa voz e o tema."] },
+      { h: "Outros aplicativos", p: ["Nenhum aplicativo além do Open Finance está conectado hoje. Antes de qualquer nova conexão (por exemplo WhatsApp ou Gmail) pediremos o seu consentimento específico e atualizaremos esta política."] },
       { h: "Crianças e adolescentes", p: ["O Kallan não é destinado a menores de 18 anos e não coleta dados de menores de propósito."] },
       { h: "Seus direitos", p: ["Você pode acessar, baixar uma cópia, corrigir e apagar seus dados, e revogar consentimentos, em Perfil. A exclusão da conta remove seus dados do Kallan."] },
       { h: "Segurança", p: ["Conexão criptografada, acesso restrito por usuário no banco de dados e limites contra abuso. O Kallan nunca pede nem guarda a senha do seu banco. O CPF é usado apenas para iniciar a conexão e não fica guardado."] },
@@ -53,6 +58,7 @@ const DOCS: Record<Doc, { title: string; intro: string; sections: Section[] }> =
       { h: "Quantas respostas", p: ["Free: 5 por mês. Start: 30. Pro: 100. Só conta resposta entregue com sucesso; erro e histórico não consomem. Quando acabam, o app responde apenas com os números calculados, sem IA, até o próximo ciclo."] },
       { h: "Limites", p: ["Pode errar ou interpretar mal. Não dá recomendação de investimento nem aconselhamento jurídico/tributário. Em decisões grandes, fale com um profissional."] },
       { h: "Histórico", p: ["Suas perguntas e as respostas ficam salvas na sua conta para você retomar a conversa, e são apagadas com a conta."] },
+      { h: "Agentes", p: ["Você escolhe o estilo da resposta (Kallan, Analista, Planejador ou Estrategista) no menu do chat. O modelo e as regras são os mesmos; muda só o jeito de falar. Todos os agentes consideram, quando ajuda, seus desejos e projetos abertos."] },
       { h: "Privacidade", p: ["Cada pergunta envia ao provedor de IA um resumo dos seus números e o histórico recente da conversa. Use “ocultar valores” para que ela fale só em proporções."] },
     ],
   },

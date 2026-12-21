@@ -329,7 +329,7 @@ function StatsTab({ data }: { data: FinanceData }) {
     const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     const from = period === "month" ? iso(new Date(now.getFullYear(), now.getMonth(), 1)) : iso(new Date(now.getTime() - (period === "30d" ? 30 : 90) * 86400000));
     const names = new Map(data.categories.map((c) => [c.id, c]));
-    const acc = new Map<string, { label: string; total: number; count: number; color?: string | null; icon?: string }>();
+    const acc = new Map<string, { label: string; total: number; count: number; color?: string | null | undefined; icon?: string | undefined }>();
     for (const t of data.transactions) {
       if (t.direction !== "out" || !countsAsFlow(t) || t.occurred_on < from) continue;
       const cat = t.category_id ? names.get(t.category_id) : undefined;

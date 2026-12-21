@@ -63,7 +63,7 @@ export function AgentsPage() {
     <div className="fixed inset-0 z-[60] flex flex-col overflow-hidden bg-background" style={{ ['--g' as string]: L.glow }}>
       <div aria-hidden className="pointer-events-none absolute inset-0 transition-[background] duration-700" style={{ background: `radial-gradient(60% 45% at 50% 34%, rgba(${L.glow},0.32), transparent 70%)` }} />
       <header className="relative flex items-center justify-between px-4 pt-[max(16px,env(safe-area-inset-top))]">
-        <button type="button" onClick={() => router.history.back()} aria-label="Voltar" className="press flex size-10 items-center justify-center rounded-full border border-border bg-surface/80"><ChevronLeft className="size-5" /></button>
+        <button type="button" onClick={() => (window.history.length > 1 ? router.history.back() : void router.navigate({ to: '/inicio' }))} aria-label="Voltar" className="press flex size-10 items-center justify-center rounded-full border border-border bg-surface/80"><ChevronLeft className="size-5" /></button>
         <div className="flex gap-2" role="tablist" aria-label="Agentes">
           {AGENT_IDS.map((a, i) => <button key={a} type="button" role="tab" aria-selected={active === i} aria-label={AGENTS[a].label} onClick={() => go(i)} className={cn('h-2 rounded-full transition-all', active === i ? 'w-6 bg-foreground' : 'w-2 bg-border')} />)}
         </div>
