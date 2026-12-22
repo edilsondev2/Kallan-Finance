@@ -53,7 +53,6 @@ export function Spending({ filters, onFilter }: { filters: SpendingSearch; onFil
         }
       />
       {mode === "demo" && <div className="mb-4"><DemoBadge /></div>}
-      <SpendHero data={data} />
       <div className="k-sp-tabs" role="tablist" aria-label="Seções de gastos">
         {TABS.map((t) => (
           <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={tab === t.key ? "on" : ""} onClick={() => setTab(t.key)}>
@@ -68,47 +67,6 @@ export function Spending({ filters, onFilter }: { filters: SpendingSearch; onFil
         {tab === "extrato" && <Transactions filters={filters} onFilter={onFilter} embedded />}
       </div>
     </Page>
-  );
-}
-
-
-/* ---------- Resumo do mês, sempre visível no topo ---------- */
-
-function SpendHero({ data }: { data: FinanceData }) {
-  const [hide] = useHideValues();
-  const s = useMemo(() => {
-    const now = new Date();
-    const k = monthKeyOf(now);
-    const cur = monthSummary(data.transactions, k);
-    const prev = monthSummary(data.transactions, prevMonth(k)).expenses;
-    const day = now.getDate();
-    const daysIn = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-    const avg = day > 0 ? cur.expenses / day : 0;
-    const top = categoryBreakdown(data.transactions, data.categories, k)[0];
-    return { k, cur, change: relativeChange(cur.expenses, prev), avg, forecast: avg * daysIn, top, pct: Math.min(1, day / daysIn) };
-  }, [data]);
-  const brl = (n: number) => (hide ? "R$ ••••" : formatBRL(n));
-  return (
-    <section className="k-sp-hero" aria-label="Resumo dos gastos do mês">
-      <div className="k-sp-hero-top">
-        <div>
-          <small className="capitalize">Gasto em {monthName(s.k)}</small>
-          <Money value={s.cur.expenses} className="k-sp-hero-v" />
-        </div>
-        {s.change !== null && (
-          <span className={`k-sp-chip ${s.change > 0 ? "up" : "down"}`}>
-            {s.change > 0 ? <ArrowUpRight /> : <ArrowDownLeft />}
-            {formatPercent(Math.abs(s.change))}
-          </span>
-        )}
-      </div>
-      <div className="k-sp-hero-bar" aria-hidden><i style={{ width: `${Math.max(2, s.pct * 100)}%` }} /></div>
-      <div className="k-sp-hero-grid">
-        <div><small>Média por dia</small><b>{brl(s.avg)}</b></div>
-        <div><small>Projeção do mês</small><b>{brl(s.forecast)}</b></div>
-        <div><small>Maior categoria</small><b className="truncate">{s.top ? s.top.name : "—"}</b></div>
-      </div>
-    </section>
   );
 }
 
