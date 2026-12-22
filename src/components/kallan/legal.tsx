@@ -37,7 +37,7 @@ const DOCS: Record<Doc, { title: string; intro: string; sections: Section[] }> =
       { h: "Outros aplicativos", p: ["Nenhum aplicativo além do Open Finance está conectado hoje. Antes de qualquer nova conexão (por exemplo WhatsApp ou Gmail) pediremos o seu consentimento específico e atualizaremos esta política."] },
       { h: "Crianças e adolescentes", p: ["O Kallan não é destinado a menores de 18 anos e não coleta dados de menores de propósito."] },
       { h: "Seus direitos", p: ["Você pode acessar, baixar uma cópia, corrigir e apagar seus dados, e revogar consentimentos, em Perfil. A exclusão da conta remove seus dados do Kallan."] },
-      { h: "Segurança", p: ["Conexão criptografada, acesso restrito por usuário no banco de dados e limites contra abuso. O Kallan nunca pede nem guarda a senha do seu banco. O CPF (ou CNPJ) é pedido uma única vez, ao conectar uma instituição ou assinar um plano, e fica vinculado à sua conta. Usamos esse número só para iniciar a conexão com a instituição, emitir cobranças e evitar fraude; ele aparece mascarado na tela e não pode ser trocado pelo app."] },
+      { h: "Segurança", p: ["Conexão criptografada, acesso restrito por usuário no banco de dados e limites contra abuso. O Kallan nunca pede nem guarda a senha do seu banco. O nome completo e o CPF são pedidos uma única vez, ao criar a conta (ou, em contas antigas e em entradas com Google ou Apple, ao conectar uma instituição ou assinar um plano), e ficam vinculados à sua conta. Usamos esse número só para iniciar a conexão com a instituição, emitir cobranças e evitar fraude; ele aparece mascarado na tela e não pode ser trocado pelo app."] },
     ],
   },
   openfinance: {

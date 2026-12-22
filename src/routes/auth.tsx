@@ -12,6 +12,7 @@ import { Label } from "@/components/ui/label";
 import { KallanLogo } from "@/components/kallan/logo";
 import { AuthStage } from "@/components/kallan/stage";
 import { useAuth } from "@/modules/auth/auth-context";
+import { formatCpf, isValidCpf, onlyDigits } from "@/modules/open-finance/calculations";
 
 const searchSchema = z.object({ mode: z.enum(["entrar", "criar"]).optional() });
 
@@ -37,7 +38,7 @@ const passwordSchema = z
   .max(72, "Senha muito longa")
   .regex(/[A-Za-z]/, "Inclua pelo menos uma letra")
   .regex(/[0-9]/, "Inclua pelo menos um número");
-const nameSchema = z.string().trim().min(2, "Digite seu nome").max(80, "Nome muito longo");
+const nameSchema = z.string().trim().min(2, "Digite seu nome").max(80, "Nome muito longo").refine((v) => v.split(/\s+/).filter((w) => w.length > 1).length >= 2, "Digite o nome completo, como está no CPF");
 
 type View = "entrar" | "criar" | "recuperar" | "verifique";
 
@@ -65,6 +66,8 @@ function AuthPage() {
   const navigate = useNavigate();
   const [view, setView] = useState<View>(search.mode ?? "entrar");
   const [name, setName] = useState("");
+  const [cpf, setCpf] = useState("");
+  const [declared, setDeclared] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [errors, setErrors] = useState<Record<string, string>>({});
@@ -84,6 +87,8 @@ function AuthPage() {
     if (view === "criar") {
       const n = nameSchema.safeParse(name);
       if (!n.success) errs["name"] = n.error.issues[0]?.message ?? "Nome inválido";
+      if (!isValidCpf(cpf)) errs["cpf"] = "CPF inválido. Confira os números.";
+      else if (!declared) errs["cpf"] = "Confirme que o CPF é seu para continuar.";
       const p = passwordSchema.safeParse(password);
       if (!p.success) errs["password"] = p.error.issues[0]?.message ?? "Senha inválida";
     } else if (view === "entrar" && !password) {
@@ -98,7 +103,7 @@ function AuthPage() {
         const { data, error } = await supabase.auth.signUp({
           email: email.trim(),
           password,
-          options: { emailRedirectTo: window.location.origin + "/onboarding", data: { display_name: name.trim() } },
+          options: { emailRedirectTo: window.location.origin + "/onboarding", data: { display_name: name.trim().split(/\s+/)[0], full_name: name.trim().replace(/\s+/g, " "), signup_cpf: onlyDigits(cpf), signup_cpf_declared_at: new Date().toISOString() } },
         });
         if (error) throw error;
         if (data.session) navigate({ to: "/onboarding" });
@@ -238,9 +243,18 @@ function AuthPage() {
                 ) : (
                   <form onSubmit={onSubmit} className="mt-6 space-y-4" noValidate>
                     {view === "criar" && (
-                      <Field id="name" label="Nome" error={errors["name"]}>
-                        <Input id="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!errors["name"]} placeholder="Como devemos te chamar?" />
-                      </Field>
+                      <>
+                        <Field id="name" label="Nome completo" error={errors["name"]} hint="Como está no seu CPF.">
+                          <Input id="name" autoComplete="name" value={name} onChange={(e) => setName(e.target.value)} aria-invalid={!!errors["name"]} placeholder="Maria da Silva" />
+                        </Field>
+                        <Field id="cpf" label="CPF" error={errors["cpf"]} hint="Pedimos uma única vez. Ele fica vinculado à sua conta e você não precisa digitar de novo ao conectar um banco ou assinar um plano.">
+                          <Input id="cpf" inputMode="numeric" autoComplete="off" maxLength={14} value={cpf} onChange={(e) => setCpf(formatCpf(e.target.value))} aria-invalid={!!errors["cpf"]} placeholder="000.000.000-00" />
+                        </Field>
+                        <label className="flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+                          <input type="checkbox" checked={declared} onChange={(e) => setDeclared(e.target.checked)} className="mt-0.5 size-4 shrink-0" />
+                          <span>Declaro que este CPF é meu. Depois de vinculado, ele não pode ser trocado pelo app.</span>
+                        </label>
+                      </>
                     )}
                     <Field id="email" label="E-mail" error={errors["email"]}>
                       <Input id="email" type="email" inputMode="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} aria-invalid={!!errors["email"]} placeholder="voce@email.com" />
