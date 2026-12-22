@@ -2,6 +2,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import { applyBillingEvent } from '@/modules/plans/plans.server';
 import { parseExternalRef, toBillingEvent, refundWindow, planPrice, makeExternalRef, isValidCpfCnpj, maskDoc, type AsaasWebhook, type PaidPlan } from './asaas.logic';
 import * as asaas from './asaas.server';
+import { readDoc, bindDoc } from '@/modules/account/doc.server';
 
 async function admin(): Promise<SupabaseClient> {
   return (await import('@/integrations/supabase/client.server')).supabaseAdmin as unknown as SupabaseClient;
@@ -25,21 +26,8 @@ async function current(userId: string) {
   return data as { plan: string; status: string; current_period_end: string | null; provider: string | null; provider_ref: string | null } | null;
 }
 
-/** The billing document is kept in app_metadata (only the server can write it; the user cannot edit it from the browser). */
-export async function lockedDoc(userId: string): Promise<string | null> {
-  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-  const u = (await supabaseAdmin.auth.admin.getUserById(userId)).data.user;
-  const d = (u?.app_metadata as Record<string, unknown> | undefined)?.['billing_doc'];
-  return typeof d === 'string' && d ? d : null;
-}
 async function maskedDoc(userId: string): Promise<string | null> {
-  try { const d = await lockedDoc(userId); return d ? maskDoc(d) : null; } catch { return null; }
-}
-async function lockDoc(userId: string, doc: string): Promise<void> {
-  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
-  const u = (await supabaseAdmin.auth.admin.getUserById(userId)).data.user;
-  const { error } = await supabaseAdmin.auth.admin.updateUserById(userId, { app_metadata: { ...(u?.app_metadata ?? {}), billing_doc: doc, billing_doc_declared_at: new Date().toISOString() } });
-  if (error) throw new Error('Não foi possível vincular o documento à sua conta. Tente novamente.');
+  try { const d = await readDoc(userId); return d ? maskDoc(d) : null; } catch { return null; }
 }
 
 export async function startCheckout(a: { userId: string; email: string; name: string; cpfCnpj: string | null; declared: boolean; plan: PaidPlan }): Promise<{ url: string }> {
@@ -47,7 +35,7 @@ export async function startCheckout(a: { userId: string; email: string; name: st
   const active = !!sub && sub.status === 'active' && !!sub.current_period_end && new Date(sub.current_period_end).getTime() > Date.now();
   if (active && sub.plan === a.plan) throw new Error('Você já tem este plano ativo.');
   // The document is bound to the account: once linked it is never asked again and cannot be swapped from the app.
-  const locked = await lockedDoc(a.userId);
+  const locked = await readDoc(a.userId);
   const doc = locked ?? a.cpfCnpj;
   if (!doc || !isValidCpfCnpj(doc)) throw new Error('CPF ou CNPJ inválido. Confira os números.');
   if (!locked) {
@@ -62,7 +50,7 @@ export async function startCheckout(a: { userId: string; email: string; name: st
   if (!url) throw new Error('Não foi possível gerar o link de pagamento. Tente novamente.');
   // Changing plan: the previous Asaas subscription stops charging; access of the paid period is kept until it ends.
   if (active && sub.provider === 'asaas' && sub.provider_ref?.startsWith('sub_')) await asaas.cancelSubscription(sub.provider_ref).catch(() => undefined);
-  if (!locked) await lockDoc(a.userId, doc);
+  if (!locked) await bindDoc(a.userId, doc);
   return { url };
 }
 

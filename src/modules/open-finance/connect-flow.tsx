@@ -11,6 +11,7 @@ import { cn } from "@/lib/utils";
 import type { OpenFinanceInstitution } from "./provider";
 import { createConnectToken, listOpenFinanceInstitutions, openFinanceDiagnostics, registerConnection, startDirectConnection } from "./open-finance.functions";
 import { formatCpf, isValidCpf, maskCpf } from "./calculations";
+import { getIdentity } from "@/modules/account/identity.functions";
 import { openMalvoWidget } from "./widget";
 import { connectionsOptions } from "./queries";
 import { ACTIVE_CONNECTION_STATUSES, MAX_CONNECTIONS } from "./limits";
@@ -51,7 +52,10 @@ export function ConnectFlow({ onClose }: { onClose: () => void }) {
   const [summary, setSummary] = useState<string | null>(null);
   const [failDetail, setFailDetail] = useState<string | null>(null);
   const [cpf, setCpf] = useState("");
-  const cpfOk = isValidCpf(cpf);
+  const [declared, setDeclared] = useState(false);
+  const identity = useQuery({ queryKey: ["identity", userId], queryFn: () => getIdentity(), enabled: !!userId, staleTime: 60_000, retry: false });
+  const linked = identity.data?.cpfReady === true;
+  const cpfOk = linked || (isValidCpf(cpf) && declared);
 
   const mine = useQuery({ ...connectionsOptions(userId ?? ""), enabled: !!userId });
   const usedSlots = (mine.data ?? []).filter((c) => c.provider === "malvo" && (ACTIVE_CONNECTION_STATUSES as readonly string[]).includes(c.status)).length;
@@ -113,9 +117,10 @@ export function ConnectFlow({ onClose }: { onClose: () => void }) {
     try {
       // With a valid CPF the connection starts here and the user goes straight to the institution (no provider screen).
       if (cpfOk && window.location.protocol === "https:") {
-        const direct = await directFn({ data: { institutionId: picked.id, cpf, origin: window.location.origin } });
+        const direct = await directFn({ data: { institutionId: picked.id, origin: window.location.origin, ...(linked ? {} : { cpf, declared }) } });
         if (direct.authUrl) {
           setCpf("");
+          void qc.invalidateQueries({ queryKey: ["identity", userId] });
           try { localStorage.setItem("kf-of-connecting", String(Date.now())); } catch { /* ignore */ }
           window.location.assign(direct.authUrl);
           return;
@@ -270,21 +275,33 @@ export function ConnectFlow({ onClose }: { onClose: () => void }) {
                       <small>{picked.products.join(", ")} · Somente leitura · Validade definida pela instituição</small>
                     </div>
                   </div>
-                  <label className="k-cn-cpf">
-                    <span>Seu CPF</span>
-                    <input
-                      value={cpf}
-                      onChange={(e) => setCpf(formatCpf(e.target.value))}
-                      inputMode="numeric"
-                      autoComplete="off"
-                      placeholder="000.000.000-00"
-                      aria-invalid={cpf.length >= 14 && !cpfOk}
-                      maxLength={14}
-                    />
-                    <small className={cn(cpf.length >= 14 && !cpfOk && "bad")}>
-                      {cpfOk ? `CPF ${maskCpf(cpf)} · enviado só para iniciar a conexão, não fica guardado.` : cpf.length >= 14 ? "CPF inválido. Confira os números." : "Usamos o CPF para ir direto à sua instituição."}
-                    </small>
-                  </label>
+                  {linked ? (
+                    <div className="k-cn-id">
+                      <div><small>Titular</small><b>{identity.data?.name || "Sua conta"}</b></div>
+                      <div><small>CPF</small><b>{identity.data?.docMasked}</b></div>
+                      <p><ShieldCheck aria-hidden="true" /> Vinculado à sua conta. Para corrigir, fale com o suporte.</p>
+                    </div>
+                  ) : (
+                    <label className="k-cn-cpf">
+                      <span>Seu CPF</span>
+                      <input
+                        value={cpf}
+                        onChange={(e) => setCpf(formatCpf(e.target.value))}
+                        inputMode="numeric"
+                        autoComplete="off"
+                        placeholder="000.000.000-00"
+                        aria-invalid={cpf.length >= 14 && !isValidCpf(cpf)}
+                        maxLength={14}
+                      />
+                      <small className={cn(cpf.length >= 14 && !isValidCpf(cpf) && "bad")}>
+                        {isValidCpf(cpf) ? `CPF ${maskCpf(cpf)} · pedido só desta vez: fica vinculado à sua conta e não precisa ser digitado de novo.` : cpf.length >= 14 ? "CPF inválido. Confira os números." : "Usamos o CPF para ir direto à sua instituição."}
+                      </small>
+                      <span className="k-cn-decl">
+                        <input type="checkbox" checked={declared} onChange={(e) => setDeclared(e.target.checked)} aria-label="Confirmo que o CPF é meu" />
+                        <em>Confirmo que este CPF é meu. Depois de vinculado, ele não pode ser trocado.</em>
+                      </span>
+                    </label>
+                  )}
                   <Button variant="hero" size="lg" className="mt-5 w-full" disabled={!cpfOk} onClick={() => void proceed()}>
                     Continuar
                   </Button>
