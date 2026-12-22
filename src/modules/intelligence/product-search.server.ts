@@ -1,6 +1,6 @@
 import { chatModel, openaiKey } from './ai.server';
 import { estimateCost, usdBrlRate, PRICE_SOURCE, type Usage } from './ai-cost';
-import { cacheKey, extractImageUrl, extractJsonLdImage, isPrivateHost, parseOffersJson, sanitizeOffers, SHOPPING_SYSTEM_RULES, type ProductOffer, type ProductResults } from './product-search';
+import { RESEARCH_SYSTEM_RULES, cacheKey, extractImageUrl, extractJsonLdImage, isPrivateHost, parseOffersJson, sanitizeOffers, SHOPPING_SYSTEM_RULES, type ProductOffer, type ProductResults } from './product-search';
 
 /**
  * Kallan Compra Inteligente, server side. Uses OpenAI's own `web_search` tool (Responses API) with the SAME key and model as the chat:
@@ -160,5 +160,60 @@ export async function searchProducts(userId: string, query: string): Promise<Sea
   }
   cache.set(key, { at: Date.now(), value });
   if (cache.size > 200) for (const [k, v] of cache) if (Date.now() - v.at > CACHE_MS) cache.delete(k);
+  return { ...value, cached: false };
+}
+
+
+export type ResearchOutcome = { text: string; sources: { title: string; url: string }[]; record: Record<string, unknown> };
+const rcache = new Map<string, { at: number; value: ResearchOutcome }>();
+type Ann = { type?: string; url?: string; title?: string };
+
+/** Open-web research with OpenAI's web_search (same key/model). Only the question leaves the server — never balances or transactions. */
+export async function researchWeb(userId: string, query: string): Promise<ResearchOutcome & { cached: boolean }> {
+  const key = cacheKey(userId, `r:${query}`);
+  const hit = rcache.get(key);
+  if (hit && Date.now() - hit.at < CACHE_MS) return { ...hit.value, record: { ...hit.value.record, cache_hit: true, cost_usd: 0, cost_brl: 0 }, cached: true };
+  const { rateLimit } = await import('@/lib/rate-limit.server');
+  rateLimit(`research:${userId}`, 15, 60 * 60_000);
+  const model = chatModel();
+  let res: Response;
+  try {
+    res = await fetch(`${OPENAI}/responses`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${openaiKey()}` },
+      body: JSON.stringify({ model, instructions: RESEARCH_SYSTEM_RULES, input: query, tools: [{ type: 'web_search', search_context_size: 'medium', user_location: { type: 'approximate', country: 'BR' } }], tool_choice: 'required', max_tool_calls: 4, max_output_tokens: 1800 }),
+      signal: AbortSignal.timeout(75000),
+    });
+  } catch {
+    throw new Error('BUSCA_INDISPONIVEL: a pesquisa demorou ou falhou. Tente novamente em instantes.');
+  }
+  const requestId = res.headers.get('x-request-id');
+  if (!res.ok) {
+    console.error('openai research failed', res.status, model, requestId);
+    throw new Error(`BUSCA_INDISPONIVEL: a pesquisa não está disponível agora (OpenAI ${res.status}). Tente novamente em instantes.`);
+  }
+  const json = (await res.json()) as { model?: string; output?: (Item & { content?: { type?: string; text?: string; annotations?: Ann[] }[] })[]; usage?: { input_tokens?: number; output_tokens?: number; input_tokens_details?: { cached_tokens?: number } } };
+  let text = '';
+  let searchCalls = 0;
+  const seen = new Map<string, string>();
+  for (const it of json.output ?? []) {
+    if (it.type === 'web_search_call') { if (!it.action?.type || it.action.type === 'search') searchCalls++; }
+    else if (it.type === 'message') for (const c of it.content ?? []) if (c.type === 'output_text') {
+      text += c.text ?? '';
+      for (const a of c.annotations ?? []) if (a.type === 'url_citation' && a.url && /^https?:\/\//.test(a.url) && !seen.has(a.url)) seen.set(a.url, (a.title ?? '').replace(/[\r\n<>]+/g, ' ').slice(0, 80));
+    }
+  }
+  text = text.replace(/\(?\[?https?:\/\/\S+?\]?\)?/g, '').replace(/[ \t]+\n/g, '\n').trim().slice(0, 1600);
+  if (!text) throw new Error('BUSCA_INDISPONIVEL: não consegui confirmar informações confiáveis agora. Tente de novo ou descreva melhor o que procura.');
+  const sources = [...seen].slice(0, 4).map(([url, title]) => ({ url, title: title || new URL(url).hostname.replace(/^www\./, '') }));
+  const u = json.usage ?? {};
+  const usage: Usage = { inputTokens: u.input_tokens ?? null, outputTokens: u.output_tokens ?? null, cachedInputTokens: u.input_tokens_details?.cached_tokens ?? null, reasoningTokens: null };
+  const rate = usdBrlRate(process.env['USD_BRL_RATE']);
+  const tokens = estimateCost(json.model ?? model, usage, rate);
+  const toolUsd = searchCalls * SEARCH_CALL_USD;
+  const costUsd = tokens.costUsd === null ? null : Math.round((tokens.costUsd + toolUsd) * 1e6) / 1e6;
+  const record = { kind: 'ai_usage', tool: 'web_research', model: json.model ?? model, request_id: requestId, input_tokens: usage.inputTokens, output_tokens: usage.outputTokens, search_calls: searchCalls, cost_usd: costUsd, cost_brl: costUsd === null || rate === null ? null : Math.round(costUsd * rate * 1e6) / 1e6, usd_brl_rate: rate, price_source: costUsd === null ? null : PRICE_SOURCE, sources_consulted: seen.size };
+  const value = { text, sources, record };
+  rcache.set(key, { at: Date.now(), value });
   return { ...value, cached: false };
 }
