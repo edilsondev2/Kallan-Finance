@@ -42,6 +42,12 @@ export async function ensureCustomer(a: { userId: string; name: string; email: s
   return c.id;
 }
 
+/** True when this CPF/CNPJ already belongs to an Asaas customer created for a different Kallan account. */
+export async function docUsedByOther(cpfCnpj: string, userId: string): Promise<boolean> {
+  const r = await call<List<{ externalReference?: string | null; deleted?: boolean }>>('GET', `/customers?cpfCnpj=${encodeURIComponent(cpfCnpj)}&limit=20`);
+  return r.data.some((c) => !c.deleted && !!c.externalReference && c.externalReference !== userId);
+}
+
 export async function createSubscription(a: { customer: string; value: number; description: string; externalReference: string; dueDate: string }): Promise<AsaasSubscription> {
   return call<AsaasSubscription>('POST', '/subscriptions', { customer: a.customer, billingType: 'UNDEFINED', value: a.value, nextDueDate: a.dueDate, cycle: 'MONTHLY', description: a.description, externalReference: a.externalReference });
 }

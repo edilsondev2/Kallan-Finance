@@ -97,3 +97,11 @@ export function refundWindow(p: AsaasPayment, now = new Date()): { eligible: boo
   return { eligible: paid && now.getTime() <= until.getTime(), until };
 }
 export const planOf = (p: string): PlanId => (isPaidPlan(p) ? p : 'free');
+
+/** Shows only the middle of a CPF/CNPJ, so the screen confirms which document is linked without exposing it. */
+export function maskDoc(doc: string): string {
+  const d = onlyDigits(doc);
+  if (d.length === 11) return `***.${d.slice(3, 6)}.${d.slice(6, 9)}-**`;
+  if (d.length === 14) return `**.***.${d.slice(5, 8)}/${d.slice(8, 12)}-**`;
+  return '';
+}

@@ -137,23 +137,44 @@ function PlansScreen({ onClose }: { onClose: () => void }) {
 }
 
 function Checkout({ plan }: { plan: "start" | "pro" }) {
+  const userId = useUserId();
+  const bill = useQuery({ queryKey: ["billing", userId], queryFn: () => getBilling(), retry: false, staleTime: 30_000 });
+  const linked = bill.data?.docMasked ?? null;
   const [asking, setAsking] = useState(false);
   const [doc, setDoc] = useState("");
+  const [declared, setDeclared] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState("");
   async function go() {
     setErr("");
-    if (!isValidCpfCnpj(doc)) return setErr("CPF ou CNPJ inválido. Confira os números.");
+    if (!linked) {
+      if (!isValidCpfCnpj(doc)) return setErr("CPF ou CNPJ inválido. Confira os números.");
+      if (!declared) return setErr("Confirme que o documento é seu para continuar.");
+    }
     setBusy(true);
-    try { const r = await startCheckout({ data: { plan, cpfCnpj: doc } }); window.location.href = r.url; }
+    try { const r = await startCheckout({ data: linked ? { plan } : { plan, cpfCnpj: doc, declared } }); window.location.href = r.url; }
     catch (e) { setErr(e instanceof Error ? e.message : "Não foi possível iniciar o pagamento."); setBusy(false); }
   }
   if (!asking) return <Button type="button" className="mt-6 w-full" onClick={() => setAsking(true)}>Assinar {PLANS[plan].name} · {price(PLANS[plan].priceBrl)}/mês</Button>;
   return (
     <div className="mt-6 rounded-2xl border border-border p-4">
-      <label htmlFor="cpf" className="text-sm font-medium">CPF ou CNPJ para a cobrança</label>
-      <input id="cpf" inputMode="numeric" autoComplete="off" value={doc} onChange={(e) => setDoc(e.target.value)} placeholder="Somente números" className="mt-2 h-11 w-full rounded-xl border border-border bg-transparent px-3 text-sm" />
-      <p className="mt-2 text-xs text-muted-foreground">Enviado só ao Asaas para emitir a cobrança; o Kallan não guarda esse número. Você escolhe Pix, boleto ou cartão na próxima tela.</p>
+      {linked ? (
+        <>
+          <p className="text-sm font-medium">Cobrança no documento vinculado à sua conta</p>
+          <p className="mt-2 rounded-xl bg-surface-2 px-3 py-2.5 text-sm tabular-nums">{linked}</p>
+          <p className="mt-2 text-xs text-muted-foreground">Por segurança, o documento da cobrança fica ligado à sua conta e não pode ser trocado aqui. Para corrigir, fale com o suporte.</p>
+        </>
+      ) : (
+        <>
+          <label htmlFor="cpf" className="text-sm font-medium">Seu CPF ou CNPJ para a cobrança</label>
+          <input id="cpf" inputMode="numeric" autoComplete="off" value={doc} onChange={(e) => setDoc(e.target.value)} placeholder="Somente números" className="mt-2 h-11 w-full rounded-xl border border-border bg-transparent px-3 text-sm" />
+          <label className="mt-3 flex items-start gap-2 text-xs leading-relaxed text-muted-foreground">
+            <input type="checkbox" checked={declared} onChange={(e) => setDeclared(e.target.checked)} className="mt-0.5 size-4 shrink-0" />
+            <span>Declaro que este CPF ou CNPJ é meu (ou da empresa que represento) e que sou o titular desta conta. Conferi os números: depois de gerar o pagamento ele fica vinculado à conta e não pode ser trocado.</span>
+          </label>
+          <p className="mt-2 text-xs text-muted-foreground">Usado só para emitir a cobrança no Asaas e evitar fraude. Você escolhe Pix, boleto ou cartão na próxima tela.</p>
+        </>
+      )}
       {err && <p role="alert" className="mt-2 text-sm text-destructive">{err}</p>}
       <div className="mt-3 flex gap-2"><Button type="button" variant="outline" onClick={() => setAsking(false)} disabled={busy}>Voltar</Button><Button type="button" className="flex-1" onClick={() => void go()} disabled={busy}>{busy ? "Abrindo pagamento…" : "Ir para o pagamento"}</Button></div>
     </div>

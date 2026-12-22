@@ -69,3 +69,9 @@ Razão social/CNPJ do responsável pelo app, e-mail do encarregado (DPO) e canal
 - **No painel do Asaas** (Integrações > Webhooks): URL `https://kallanfinance.lovable.app/api/public/hooks/asaas`, token igual ao `ASAAS_WEBHOOK_TOKEN`, versão de API v3, fila ativada e eventos de cobrança (PAYMENT_CONFIRMED, PAYMENT_RECEIVED, PAYMENT_OVERDUE, PAYMENT_REFUNDED, PAYMENT_CHARGEBACK_REQUESTED).
 - **Não use dentro de app publicado em loja** (Play/App Store): vale só para o site/PWA. Ver a seção "Cobrança nas lojas" acima.
 - Código: `src/modules/billing/` (regras puras testadas em `src/test/asaas.test.ts`).
+
+### CPF/CNPJ da cobrança (anti-fraude)
+- Pedido só na primeira contratação, com declaração de que o documento é do titular da conta. Depois de gerado o pagamento, fica **vinculado à conta** (`app_metadata.billing_doc` no Supabase Auth: só o servidor escreve, o usuário não edita pelo navegador) e nunca mais é pedido nem pode ser trocado pelo app. A tela mostra só o miolo (`***.982.247-**`).
+- Antes de vincular, o servidor consulta o Asaas: se o documento já pertence a cliente de **outra** conta Kallan, bloqueia.
+- Troca só pelo suporte (editar `app_metadata.billing_doc` e o cliente no Asaas).
+- Limite conhecido: não dá para provar que o CPF é da pessoa. Cartão e Pix já passam pela verificação do banco/emissor; estorno e chargeback voltam a conta ao Free pelo webhook. Para validar nome x CPF na Receita seria preciso um serviço pago de consulta.
