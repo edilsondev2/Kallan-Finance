@@ -1,8 +1,9 @@
 import { createContext, Fragment, useCallback, useContext, useEffect, useMemo, useRef, useState, type CSSProperties, type FormEvent, type ReactNode } from "react";
 import { LegalLink } from "@/components/kallan/legal";
+import { MemoryPanel } from "@/components/kallan/memory-panel";
 import { Link } from "@tanstack/react-router";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowUp, Briefcase, Check, ChevronRight, Clock, BarChart3, Bot, FolderKanban, Gift, MoreVertical, Landmark, Mic, Plug, Plus, Receipt, Settings, Sparkles, Square, Users, X } from "lucide-react";
+import { ArrowUp, Brain, Briefcase, Check, ChevronRight, Clock, BarChart3, Bot, FolderKanban, Gift, MoreVertical, Landmark, Mic, Plug, Plus, Receipt, Settings, Sparkles, Square, Users, X } from "lucide-react";
 import { useSpeechInput, type SpeechError } from "@/lib/use-speech-input";
 import { toast } from "sonner";
 import { useUserId } from "@/modules/auth/auth-context";
@@ -347,7 +348,7 @@ function ChatOverlay({ messages, setMessages, convId, setConvId, nextId, origin,
   const [think, setThink] = useState<{ steps: string[]; done: number } | null>(null);
   const typing = think !== null;
   const [speakingId, setSpeakingId] = useState<number | null>(null);
-  const [sheet, setSheet] = useState<null | "menu" | "history">(null);
+  const [sheet, setSheet] = useState<null | "menu" | "history" | "memory">(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
   const timers = useRef<number[]>([]);
@@ -386,6 +387,10 @@ function ChatOverlay({ messages, setMessages, convId, setConvId, nextId, origin,
           if (r.conversationId && r.conversationId !== convIdRef.current) setConvId(r.conversationId);
           void qc.invalidateQueries({ queryKey: ["ai-conversations", userId] });
           void qc.invalidateQueries({ queryKey: ["my-plan", userId] });
+          void qc.invalidateQueries({ queryKey: ["ai-memory", userId] });
+          if (r.limit < 100 && r.remaining <= 2) {
+            toast(r.remaining === 0 ? "Essa foi a sua última resposta de IA do mês." : `Restam ${r.remaining} ${r.remaining === 1 ? "resposta" : "respostas"} de IA neste mês.`, { description: "O Start tem 30 e o Pro 100 por mês. Sem IA, o app continua mostrando seus números.", action: { label: "Ver planos", onClick: () => window.location.assign("/perfil") } });
+          }
           blocks = textToBlocks(r.text);
           if (!blocks.length) throw new Error("empty");
           if (r.products?.offers.length) {
@@ -398,7 +403,7 @@ function ChatOverlay({ messages, setMessages, convId, setConvId, nextId, origin,
           // A shopping question must never get the generic number-only reply: say what actually failed.
           const shopping = detectShoppingIntent(q).search;
           const searchDown = e instanceof Error && (e.message.startsWith("BUSCA_INDISPONIVEL:") || shopping);
-          if (e instanceof Error && e.message.startsWith("LIMITE_IA:")) toast(`${e.message.slice(10).trim()} Respondendo só com os números do app.`);
+          if (e instanceof Error && e.message.startsWith("LIMITE_IA:")) toast(`${e.message.slice(10).trim()} Respondendo só com os números do app.`, { action: { label: "Ver planos", onClick: () => window.location.assign("/perfil") } });
           else if (e instanceof Error && /ativados no banco/.test(e.message)) toast(e.message);
           else if (e instanceof Error && /OpenAI|configurada/.test(e.message)) toast(`${e.message} Respondendo só com os números do app.`);
           // No key yet, no network or a limit: the local, number-only answer keeps the conversation going.
@@ -638,12 +643,12 @@ function ChatOverlay({ messages, setMessages, convId, setConvId, nextId, origin,
             if (e.target === e.currentTarget) setSheet(null);
           }}
         >
-          <div className="k-sheet" role="dialog" aria-modal="true" aria-label={sheet === "menu" ? "Menu" : "Conversas"}>
+          <div className="k-sheet" role="dialog" aria-modal="true" aria-label={sheet === "menu" ? "Menu" : sheet === "memory" ? "Memória" : "Conversas"}>
             <div className="k-grab" />
             <div className="k-sheet-head">
               <div>
-                <small>{sheet === "menu" ? "Kallan" : "Histórico"}</small>
-                <h2>{sheet === "menu" ? "Menu" : "Conversas"}</h2>
+                <small>{sheet === "menu" ? "Kallan" : sheet === "memory" ? "Personalização" : "Histórico"}</small>
+                <h2>{sheet === "menu" ? "Menu" : sheet === "memory" ? "Memória da Kallan" : "Conversas"}</h2>
               </div>
               <button type="button" className="k-icon-btn" onClick={() => setSheet(null)} aria-label="Fechar">
                 <X />
@@ -657,6 +662,11 @@ function ChatOverlay({ messages, setMessages, convId, setConvId, nextId, origin,
                   <span className="grow"><b>Agentes</b><small>Escolha o jeito de a Kallan responder</small></span>
                   <ChevronRight />
                 </Link>
+                <button type="button" className="k-row" onClick={() => setSheet("memory")}>
+                  <span className="k-tile"><Brain /></span>
+                  <span className="grow"><b>Memória da Kallan</b><small>O que ela aprendeu sobre você</small></span>
+                  <ChevronRight />
+                </button>
                 <Link to="/integracoes" className="k-row" onClick={onClose}>
                   <span className="k-tile"><Plug /></span>
                   <span className="grow"><b>Conexões</b><small>WhatsApp, Gmail e outros (em breve)</small></span>
@@ -713,6 +723,8 @@ function ChatOverlay({ messages, setMessages, convId, setConvId, nextId, origin,
                   <ChevronRight />
                 </button>
               </div>
+            ) : sheet === "memory" ? (
+              <MemoryPanel />
             ) : saved.data?.length || messages.length ? (
               <div className="k-menu-list">
                 {messages.length > 0 && !convId && (

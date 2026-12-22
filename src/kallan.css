@@ -4998,3 +4998,18 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .k-ctl-alerts i svg { width: 17px; height: 17px; }
 .k-ctl-alerts b { display: block; font-size: 14px; font-weight: 600; }
 .k-ctl-alerts small { display: block; margin-top: 2px; font-size: 12px; line-height: 1.4; color: var(--muted-foreground); }
+
+/* ===== Memória da Kallan ===== */
+.k-mem { display: grid; gap: 14px; padding: 4px 4px 20px; }
+.k-mem-intro { display: flex; gap: 10px; margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted-foreground); }
+.k-mem-intro svg { width: 20px; height: 20px; flex: none; color: var(--primary); }
+.k-mem-switch { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface-2); }
+.k-mem-switch b { display: block; font-size: 14px; }
+.k-mem-switch small { color: var(--muted-foreground); font-size: 12px; }
+.k-mem-switch input { width: 22px; height: 22px; flex: none; accent-color: var(--primary); }
+.k-mem-list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
+.k-mem-list li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); font-size: 14px; line-height: 1.4; }
+.k-mem-list button { display: flex; width: 34px; height: 34px; flex: none; align-items: center; justify-content: center; border-radius: 12px; color: var(--muted-foreground); }
+.k-mem-list button svg { width: 16px; height: 16px; }
+.k-mem-empty { margin: 0; padding: 18px 8px; text-align: center; font-size: 13px; color: var(--muted-foreground); }
+.k-mem-clear { align-self: center; padding: 10px 16px; border-radius: 999px; font-size: 13px; font-weight: 600; color: #fb7185; }

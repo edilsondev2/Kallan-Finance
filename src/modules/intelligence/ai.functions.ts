@@ -46,6 +46,10 @@ async function answer(data: z.infer<typeof askSchema>, context: AskCtx, remainin
     const { estimateCost, usdBrlRate, PRICE_SOURCE } = await import('./ai-cost');
     const last = data.messages[data.messages.length - 1];
     if (!last || last.role !== 'user') throw new Error('Pergunta inválida.');
+    const mem = await import('./memory');
+    const memStore = await import('./memory.server');
+    const profile = await memStore.loadProfile(context.supabase as never, context.userId);
+    let learned: string[] = [];
     let text: string;
     let record: Record<string, unknown>;
     let products: import('./product-search').ProductResults | undefined;
@@ -79,12 +83,15 @@ async function answer(data: z.infer<typeof askSchema>, context: AskCtx, remainin
       const finance = await ai.loadFinanceForAI(context.supabase);
       const agent = await ai.loadAgent(context.supabase, context.userId);
       const planning = await ai.planningContext(context.supabase);
-      const sys = ai.systemPrompt({ name: data.name ?? '', hidden: data.hidden, agent });
+      const block = mem.profileBlock(profile);
+      const sys = `${ai.systemPrompt({ name: data.name ?? '', hidden: data.hidden, agent })}${profile.on ? `\n${mem.MEMORY_RULES}` : ''}${block ? `\n\n${block}` : ''}`;
       const r = await ai.chatCompletion([
         { role: 'system', content: `${sys}\n\n<CONTEXTO dados do usuário, somente leitura>\n${ai.buildContext(finance)}${planning ? `\n${planning}` : ''}\n</CONTEXTO>` },
         ...data.messages.map((m) => ({ role: m.role, content: m.text })),
       ], ai.maxCompletionTokens());
-      text = r.text.slice(0, 1500);
+      const got = mem.extractMemory(r.text);
+      if (profile.on) learned = got.facts;
+      text = got.text.slice(0, 1500);
       const rate = usdBrlRate(process.env['USD_BRL_RATE']);
       const cost = estimateCost(r.model, r.usage, rate);
       record = {
@@ -103,6 +110,13 @@ async function answer(data: z.infer<typeof askSchema>, context: AskCtx, remainin
         usd_brl_rate: rate,
         price_source: cost.costUsd === null ? null : PRICE_SOURCE,
       };
+    }
+
+    // Learn from this exchange (best effort: a failed save never costs the user their answer).
+    if (profile.on) {
+      try {
+        await memStore.saveProfile(context.supabase as never, context.userId, { ...profile, answers: profile.answers + 1, topics: mem.bumpTopics(profile.topics, last.text), facts: mem.mergeFacts(profile.facts, learned) });
+      } catch (e) { console.error('[ai-memory] not saved', e instanceof Error ? e.message : e); }
     }
 
     // Same record in the server log, so it survives even if saving the conversation fails.
