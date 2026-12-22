@@ -1,4 +1,4 @@
-import { useMemo, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { useMemo, useRef, useState, type CSSProperties, type FormEvent } from "react";
 import { Link } from "@tanstack/react-router";
 import { ArrowDownLeft, ArrowLeftRight, ArrowUpRight, ChevronLeft, ChevronRight, CreditCard, Pencil, Plus } from "lucide-react";
 import { toast } from "sonner";
@@ -21,13 +21,13 @@ import type { FinanceData, Transaction } from "../types";
 import { FinanceEditor } from "./editor";
 import { Transactions, type TransactionFilters } from "./transactions";
 
+/** "estatisticas" stays valid only so old links keep working: it opens Categorias, which now has the same rankings. */
 export type SpendingTab = "categorias" | "cartoes" | "estatisticas" | "extrato";
 export type SpendingSearch = TransactionFilters & { tab?: SpendingTab | undefined };
 
 const TABS: { key: SpendingTab; label: string }[] = [
   { key: "categorias", label: "Categorias" },
   { key: "cartoes", label: "Cartões" },
-  { key: "estatisticas", label: "Estatísticas" },
   { key: "extrato", label: "Extrato" },
 ];
 
@@ -38,7 +38,7 @@ const nextMonth = (k: MonthKey): MonthKey => (k.month === 11 ? { year: k.year + 
 /** Spending area: Categories, Cards and the full statement, in one place. */
 export function Spending({ filters, onFilter }: { filters: SpendingSearch; onFilter: (patch: SpendingSearch) => void }) {
   const { data, mode } = useFinanceData();
-  const tab: SpendingTab = filters.tab ?? "categorias";
+  const tab: SpendingTab = filters.tab === "estatisticas" || !filters.tab ? "categorias" : filters.tab;
   if (!data) return null;
   const setTab = (t: SpendingTab) => onFilter({ tab: t });
   return (
@@ -63,52 +63,13 @@ export function Spending({ filters, onFilter }: { filters: SpendingSearch; onFil
       <div key={tab} className="k-sp-body">
         {tab === "categorias" && <CategoriesTab data={data} onOpenCategory={(id) => onFilter({ tab: "extrato", category: id ?? "none", type: "expense" })} />}
         {tab === "cartoes" && <CardsTab data={data} onAll={() => setTab("extrato")} />}
-        {tab === "estatisticas" && <StatsTab data={data} />}
         {tab === "extrato" && <Transactions filters={filters} onFilter={onFilter} embedded />}
       </div>
     </Page>
   );
 }
 
-/* ---------- Categorias: rosca grande + lista ---------- */
-
-const R = 120;
-const STROKE = 26;
-const GAP = 3;
-
-function Donut({ slices, children }: { slices: CategorySlice[]; children: ReactNode }) {
-  const C = 2 * Math.PI * R;
-  let acc = 0;
-  return (
-    <div className="k-donut">
-      <svg viewBox="0 0 300 300" role="img" aria-label="Gastos por categoria no mês">
-        <circle cx="150" cy="150" r={R} fill="none" stroke="var(--surface-2)" strokeWidth={STROKE} />
-        {slices.map((s) => {
-          const len = Math.max(0, s.share * C - GAP);
-          const el = (
-            <circle
-              key={s.categoryId ?? "none"}
-              cx="150"
-              cy="150"
-              r={R}
-              fill="none"
-              stroke={categoryColor(s.color)}
-              strokeWidth={STROKE}
-              strokeLinecap="round"
-              strokeDasharray={`${len} ${C - len}`}
-              strokeDashoffset={-acc * C}
-              transform="rotate(-90 150 150)"
-              className="k-donut-seg"
-            />
-          );
-          acc += s.share;
-          return el;
-        })}
-      </svg>
-      <div className="k-donut-in">{children}</div>
-    </div>
-  );
-}
+/* ---------- Categorias: total, barra empilhada e blocos por categoria (+ ranking de estabelecimentos) ---------- */
 
 function CategoriesTab({ data, onOpenCategory }: { data: FinanceData; onOpenCategory: (id: string | null) => void }) {
   const now = useMemo(() => monthKeyOf(new Date()), []);
@@ -123,83 +84,108 @@ function CategoriesTab({ data, onOpenCategory }: { data: FinanceData; onOpenCate
     return [...seen.values()].sort((a, b) => b.year - a.year || b.month - a.month);
   }, [data.transactions]);
   const [month, setMonth] = useState<MonthKey>(() => (spendMonths.some((m) => sameMonth(m, now)) ? now : spendMonths[0] ?? now));
+  const [view, setView] = useState<"cat" | "shop">("cat");
   const slices = useMemo(() => categoryBreakdown(data.transactions, data.categories, month), [data, month]);
   const total = slices.reduce((s, c) => s + c.total, 0);
   const prev = useMemo(() => monthSummary(data.transactions, prevMonth(month)).expenses, [data, month]);
   const change = relativeChange(total, prev);
+  const shops = useMemo(() => {
+    const acc = new Map<string, { label: string; total: number; count: number }>();
+    for (const t of data.transactions) {
+      if (t.direction !== "out" || !countsAsFlow(t) || !sameMonth(monthKeyOf(parseLocalDate(t.occurred_on)), month)) continue;
+      const key = t.description.trim().toUpperCase();
+      const slot = acc.get(key) ?? { label: t.description.trim(), total: 0, count: 0 };
+      slot.total += toNumber(t.amount); slot.count += 1; acc.set(key, slot);
+    }
+    return [...acc.values()].sort((a, b) => b.total - a.total).slice(0, 12);
+  }, [data, month]);
   const [hide] = useHideValues();
   const brl = (n: number) => (hide ? "R$ ••••••" : formatBRL(n));
   const budgets = useBudgets();
   const limits = budgets.data?.byCategory ?? {};
   const canBudget = budgets.data?.available === true;
   const [editing, setEditing] = useState<CategorySlice | null>(null);
-  return (
-    <>
-      <div className="k-cx-hero">
-        <div className="k-cx-nav">
-          <button type="button" aria-label="Mês anterior" onClick={() => setMonth(prevMonth(month))} className="press"><ChevronLeft /></button>
-          <span className="capitalize">{monthName(month)}</span>
-          <button type="button" aria-label="Próximo mês" disabled={sameMonth(month, now)} onClick={() => setMonth(nextMonth(month))} className="press"><ChevronRight /></button>
-        </div>
-        <Donut slices={slices}>
-          <small>Total gasto</small>
-          <Money value={total} className="k-donut-total" />
-          {change !== null && (
-            <span className={`k-cx-delta ${change > 0 ? "up" : "down"}`}>
-              {change > 0 ? <ArrowUpRight /> : <ArrowDownLeft />}
-              {formatPercent(Math.abs(change))} vs. mês anterior
-            </span>
-          )}
-        </Donut>
-        {slices.length > 0 && (
-          <ul className="k-cx-legend" aria-label="Maiores categorias">
-            {slices.slice(0, 4).map((c) => (
-              <li key={c.categoryId ?? "none"}><i style={{ background: categoryColor(c.color) }} />{c.name}<b>{Math.round(c.share * 100)}%</b></li>
-            ))}
-          </ul>
+  const tile = (c: CategorySlice, i: number, big: boolean) => {
+    const limit = c.categoryId ? limits[c.categoryId] : undefined;
+    const used = limit ? c.total / limit : null;
+    const col = categoryColor(c.color);
+    return (
+      <div key={c.categoryId ?? "none"} className={`k-ct${big ? " big" : ""}`} style={{ "--ct": col, animationDelay: `${Math.min(i, 9) * 45}ms` } as CSSProperties}>
+        <button type="button" className="k-ct-main press" onClick={() => onOpenCategory(c.categoryId)}>
+          <CategoryIcon icon={c.icon} color={c.color} className="size-10 shrink-0 rounded-2xl" />
+          <em>{Math.round(c.share * 100)}%</em>
+          <b>{c.name}</b>
+          <Money value={c.total} className="k-ct-v" />
+          <small>{c.count} {c.count === 1 ? "movimentação" : "movimentações"}</small>
+        </button>
+        {canBudget && c.categoryId && (
+          <div className="k-ct-budget">
+            {limit && used !== null ? (
+              <>
+                <div className="k-cat-meter" role="img" aria-label={`${Math.round(used * 100)}% do limite usado`}>
+                  <i className={used >= 1 ? "over" : used >= 0.8 ? "warn" : ""} style={{ width: `${Math.min(100, used * 100)}%` }} />
+                </div>
+                <span>{used >= 1 ? `Passou ${brl(c.total - limit)}` : `${brl(limit - c.total)} restantes`}</span>
+              </>
+            ) : null}
+            <button type="button" className="k-cat-edit" onClick={() => setEditing(c)}><Pencil /> {limit ? "Editar limite" : "Definir limite"}</button>
+          </div>
         )}
       </div>
+    );
+  };
+  return (
+    <>
+      <div className="k-cx-nav k-cx-nav-solo">
+        <button type="button" aria-label="Mês anterior" onClick={() => setMonth(prevMonth(month))} className="press"><ChevronLeft /></button>
+        <span className="capitalize">{monthName(month)}</span>
+        <button type="button" aria-label="Próximo mês" disabled={sameMonth(month, now)} onClick={() => setMonth(nextMonth(month))} className="press"><ChevronRight /></button>
+      </div>
+
+      <section className="k-cs-hero" aria-label="Total gasto no mês">
+        <small>Total gasto</small>
+        <Money value={total} className="k-cs-total" />
+        {change !== null && (
+          <span className={`k-cx-delta ${change > 0 ? "up" : "down"}`}>
+            {change > 0 ? <ArrowUpRight /> : <ArrowDownLeft />}
+            {formatPercent(Math.abs(change))} vs. mês anterior
+          </span>
+        )}
+        {slices.length > 0 && (
+          <>
+            <div className="k-cs-bar" role="img" aria-label="Divisão dos gastos por categoria">
+              {slices.map((c) => <i key={c.categoryId ?? "none"} style={{ flexGrow: Math.max(c.share, 0.015), background: categoryColor(c.color) }} />)}
+            </div>
+            <ul className="k-cx-legend" aria-label="Maiores categorias">
+              {slices.slice(0, 4).map((c) => (
+                <li key={c.categoryId ?? "none"}><i style={{ background: categoryColor(c.color) }} />{c.name}<b>{Math.round(c.share * 100)}%</b></li>
+              ))}
+            </ul>
+          </>
+        )}
+      </section>
+
+      {slices.length > 0 && (
+        <div className="k-cs-seg" role="tablist" aria-label="Agrupar por">
+          <button type="button" role="tab" aria-selected={view === "cat"} className={view === "cat" ? "on" : ""} onClick={() => setView("cat")}>Categorias</button>
+          <button type="button" role="tab" aria-selected={view === "shop"} className={view === "shop" ? "on" : ""} onClick={() => setView("shop")}>Estabelecimentos</button>
+        </div>
+      )}
 
       {slices.length ? (
-        <div>
-          <div className="k-cx-title"><h2>Por categoria</h2><small>{slices.length} {slices.length === 1 ? "categoria" : "categorias"}</small></div>
-          <div className="k-cx-list">
-            {slices.map((c, i) => {
-              const limit = c.categoryId ? limits[c.categoryId] : undefined;
-              const used = limit ? c.total / limit : null;
-              const col = categoryColor(c.color);
-              return (
-                <div key={c.categoryId ?? "none"} className="k-cx-item" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
-                  <button type="button" className="k-cx-row press" onClick={() => onOpenCategory(c.categoryId)}>
-                    <CategoryIcon icon={c.icon} color={c.color} className="size-11 shrink-0 rounded-2xl" />
-                    <span className="k-cx-t">
-                      <b>{c.name}</b>
-                      <small>{c.count} {c.count === 1 ? "movimentação" : "movimentações"}</small>
-                    </span>
-                    <span className="k-cx-v">
-                      <Money value={c.total} />
-                      <em style={{ color: col }}>{Math.round(c.share * 100)}%</em>
-                    </span>
-                  </button>
-                  <div className="k-cx-bar"><i style={{ width: `${Math.max(3, c.share * 100)}%`, background: col }} /></div>
-                  {canBudget && c.categoryId && (
-                    <div className="k-cat-budget">
-                      {limit && used !== null ? (
-                        <>
-                          <div className="k-cat-meter" role="img" aria-label={`${Math.round(used * 100)}% do limite usado`}>
-                            <i className={used >= 1 ? "over" : used >= 0.8 ? "warn" : ""} style={{ width: `${Math.min(100, used * 100)}%` }} />
-                          </div>
-                          <span>{used >= 1 ? `Passou ${brl(c.total - limit)} do limite de ${brl(limit)}` : `${brl(limit - c.total)} restantes de ${brl(limit)}`}</span>
-                        </>
-                      ) : null}
-                      <button type="button" className="k-cat-edit" onClick={() => setEditing(c)}><Pencil /> {limit ? "Editar" : "Definir limite"}</button>
-                    </div>
-                  )}
-                </div>
-              );
-            })}
-          </div>
-        </div>
+        view === "cat" ? (
+          <div className="k-ct-grid">{slices.map((c, i) => tile(c, i, i === 0))}</div>
+        ) : (
+          <ol className="k-cs-shops">
+            {shops.map((r, i) => (
+              <li key={`${r.label}-${i}`}>
+                <b className="k-cs-rank">{i + 1}</b>
+                <span className="k-ct-name"><b>{r.label}</b><small>{r.count} {r.count === 1 ? "compra" : "compras"} · {formatPercent(total ? r.total / total : 0)} do mês</small></span>
+                <Money value={r.total} className="font-semibold" />
+              </li>
+            ))}
+          </ol>
+        )
       ) : (
         <p className="k-sp-empty">
           Sem gastos em {monthName(month)}.{" "}
@@ -326,72 +312,6 @@ function CardsTab({ data, onAll }: { data: FinanceData; onAll: () => void }) {
         <button type="button" onClick={onAll}>Ver todas</button>
       </div>
       {recent.length ? <div className="k-rec">{recent.map((tx) => <RecentRow key={tx.id} tx={tx} />)}</div> : <p className="k-sp-empty">{card ? "Ainda não há compras registradas neste cartão." : "Ainda não há compras no cartão. O extrato completo fica na aba Extrato."}</p>}
-    </>
-  );
-}
-
-
-/* ---------- Estatísticas: ranking por categoria ou estabelecimento, em períodos ---------- */
-
-type StatPeriod = "month" | "30d" | "90d";
-type StatMetric = "cat-value" | "cat-count" | "shop-value";
-const PERIODS: [StatPeriod, string][] = [["month", "Este mês"], ["30d", "Últimos 30 dias"], ["90d", "Últimos 3 meses"]];
-const METRICS: [StatMetric, string][] = [["cat-value", "Categorias por valor"], ["cat-count", "Categorias por nº de compras"], ["shop-value", "Estabelecimentos por valor"]];
-
-function StatsTab({ data }: { data: FinanceData }) {
-  const [period, setPeriod] = useState<StatPeriod>("month");
-  const [metric, setMetric] = useState<StatMetric>("cat-value");
-  const rows = useMemo(() => {
-    const now = new Date();
-    const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-    const from = period === "month" ? iso(new Date(now.getFullYear(), now.getMonth(), 1)) : iso(new Date(now.getTime() - (period === "30d" ? 30 : 90) * 86400000));
-    const names = new Map(data.categories.map((c) => [c.id, c]));
-    const acc = new Map<string, { label: string; total: number; count: number; color?: string | null | undefined; icon?: string | undefined }>();
-    for (const t of data.transactions) {
-      if (t.direction !== "out" || !countsAsFlow(t) || t.occurred_on < from) continue;
-      const cat = t.category_id ? names.get(t.category_id) : undefined;
-      const shop = metric === "shop-value";
-      const key = shop ? t.description.trim().toUpperCase() : t.category_id ?? "none";
-      const slot = acc.get(key) ?? { label: shop ? t.description.trim() : cat?.name ?? "Sem categoria", total: 0, count: 0, color: shop ? null : cat?.color, icon: shop ? undefined : cat?.icon };
-      slot.total += toNumber(t.amount); slot.count += 1; acc.set(key, slot);
-    }
-    const list = [...acc.values()].sort((a, b) => (metric === "cat-count" ? b.count - a.count : b.total - a.total));
-    const sum = list.reduce((s, r) => s + (metric === "cat-count" ? r.count : r.total), 0);
-    return { list: list.slice(0, 12), sum, all: list.reduce((s, r) => s + r.total, 0) };
-  }, [data, period, metric]);
-  const seg = (items: [string, string][], value: string, set: (v: never) => void, label: string) => (
-    <div className="mb-3 flex gap-2 overflow-x-auto pb-1 [scrollbar-width:none]" role="tablist" aria-label={label}>
-      {items.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={value === k} onClick={() => set(k as never)} className={`press shrink-0 rounded-full border px-3.5 py-2 text-xs font-medium ${value === k ? "border-primary bg-primary/15 text-primary" : "border-border text-muted-foreground"}`}>{l}</button>)}
-    </div>
-  );
-  return (
-    <>
-      {seg(PERIODS, period, setPeriod as (v: never) => void, "Período")}
-      <div className="relative mb-5 overflow-hidden rounded-3xl border border-border bg-surface p-6">
-        <div aria-hidden className="pointer-events-none absolute -right-10 -top-14 size-48 rounded-full bg-primary/25 blur-3xl" />
-        <small className="relative text-xs text-muted-foreground">Total gasto no período</small>
-        <Money value={rows.all} className="relative mt-1 block text-4xl font-bold tracking-tight" />
-        <small className="relative mt-2 block text-xs text-muted-foreground">Não inclui pagamento de fatura nem transferências entre contas.</small>
-      </div>
-      {seg(METRICS, metric, setMetric as (v: never) => void, "Ordenar por")}
-      {rows.list.length ? (
-        <ol className="space-y-3">
-          {rows.list.map((r, i) => {
-            const v = metric === "cat-count" ? r.count : r.total;
-            const share = rows.sum ? v / rows.sum : 0;
-            return (
-              <li key={`${r.label}-${i}`} className="rounded-2xl border border-border bg-surface p-4">
-                <div className="mb-2 flex items-center justify-between gap-3 text-sm">
-                  <span className="flex min-w-0 items-center gap-3">{r.icon ? <CategoryIcon icon={r.icon} color={r.color ?? "slate"} className="size-9 shrink-0 rounded-xl" /> : <b className="flex size-9 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-xs text-primary">{i + 1}</b>}<span className="truncate font-medium">{r.label}</span></span>
-                  {metric === "cat-count" ? <b>{r.count} {r.count === 1 ? "compra" : "compras"}</b> : <Money value={r.total} className="font-semibold" />}
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-border"><i className="block h-full rounded-full transition-all duration-700" style={{ width: `${Math.max(3, share * 100)}%`, background: r.color ? categoryColor(r.color) : "var(--primary)" }} /></div>
-                <small className="mt-1.5 block text-[11px] text-muted-foreground">{formatPercent(share)} do total{metric !== "cat-count" ? ` · ${r.count} ${r.count === 1 ? "compra" : "compras"}` : ""}</small>
-              </li>
-            );
-          })}
-        </ol>
-      ) : <p className="k-sp-empty">Sem gastos neste período.</p>}
     </>
   );
 }
