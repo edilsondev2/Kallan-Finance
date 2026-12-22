@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addOneMonth, asaasBaseUrl, isValidCpfCnpj, makeExternalRef, parseExternalRef, refundWindow, toBillingEvent } from "@/modules/billing/asaas.logic";
+import { maskDoc, addOneMonth, asaasBaseUrl, isValidCpfCnpj, makeExternalRef, parseExternalRef, refundWindow, toBillingEvent } from "@/modules/billing/asaas.logic";
 
 const U = "123e4567-e89b-42d3-a456-426614174000";
 const now = new Date("2026-12-21T15:00:00Z");
@@ -66,5 +66,13 @@ describe("asaas: refund window", () => {
   });
   it("needs a paid payment", () => {
     expect(refundWindow({ ...p, status: "PENDING" }, new Date("2026-12-19T10:00:00Z")).eligible).toBe(false);
+  });
+});
+
+describe("maskDoc", () => {
+  it("mostra só o miolo do CPF e do CNPJ", () => {
+    expect(maskDoc("529.982.247-25")).toBe("***.982.247-**");
+    expect(maskDoc("11222333000181")).toBe("**.***.333/0001-**");
+    expect(maskDoc("123")).toBe("");
   });
 });

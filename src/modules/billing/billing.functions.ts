@@ -15,10 +15,10 @@ export const getBilling = createServerFn({ method: 'POST' })
 
 export const startCheckout = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ plan: z.enum(['start', 'pro']), cpfCnpj: z.string().min(11).max(20) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ plan: z.enum(['start', 'pro']), cpfCnpj: z.string().max(20).optional(), declared: z.boolean().optional() }).parse(d))
   .handler(async ({ context, data }) => {
     rateLimit(`checkout:${context.userId}`, 5, 10 * 60_000);
-    if (!isValidCpfCnpj(data.cpfCnpj)) throw new Error('CPF ou CNPJ inválido. Confira os números.');
+    if (data.cpfCnpj && !isValidCpfCnpj(data.cpfCnpj)) throw new Error('CPF ou CNPJ inválido. Confira os números.');
     try {
       const { asaasConfigured } = await import('./asaas.server');
       if (!asaasConfigured()) throw new Error('A contratação ainda está sendo configurada. Tente novamente em breve.');
@@ -29,7 +29,7 @@ export const startCheckout = createServerFn({ method: 'POST' })
       const meta = (u?.user_metadata ?? {}) as Record<string, unknown>;
       const name = String(meta['full_name'] ?? meta['name'] ?? email.split('@')[0]).slice(0, 80);
       const { startCheckout: go } = await import('./billing.server');
-      return await go({ userId: context.userId, email, name, cpfCnpj: onlyDigits(data.cpfCnpj), plan: data.plan });
+      return await go({ userId: context.userId, email, name, cpfCnpj: data.cpfCnpj ? onlyDigits(data.cpfCnpj) : null, declared: data.declared === true, plan: data.plan });
     } catch (e) { throw SAFE(e); }
   });
 
