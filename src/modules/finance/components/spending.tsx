@@ -20,12 +20,14 @@ import { categoryBreakdown, countsAsFlow, financialPosition, isSettledCardBill, 
 import type { FinanceData, Transaction } from "../types";
 import { FinanceEditor } from "./editor";
 import { Transactions, type TransactionFilters } from "./transactions";
+import { ControlTab } from "./control";
 
 /** "estatisticas" stays valid only so old links keep working: it opens Categorias, which now has the same rankings. */
-export type SpendingTab = "categorias" | "cartoes" | "estatisticas" | "extrato";
+export type SpendingTab = "controle" | "categorias" | "cartoes" | "estatisticas" | "extrato";
 export type SpendingSearch = TransactionFilters & { tab?: SpendingTab | undefined };
 
 const TABS: { key: SpendingTab; label: string }[] = [
+  { key: "controle", label: "Controle" },
   { key: "categorias", label: "Categorias" },
   { key: "cartoes", label: "Cartões" },
   { key: "extrato", label: "Extrato" },
@@ -38,7 +40,7 @@ const nextMonth = (k: MonthKey): MonthKey => (k.month === 11 ? { year: k.year + 
 /** Spending area: Categories, Cards and the full statement, in one place. */
 export function Spending({ filters, onFilter }: { filters: SpendingSearch; onFilter: (patch: SpendingSearch) => void }) {
   const { data, mode } = useFinanceData();
-  const tab: SpendingTab = filters.tab === "estatisticas" || !filters.tab ? "categorias" : filters.tab;
+  const tab: SpendingTab = filters.tab === "estatisticas" ? "categorias" : filters.tab ?? "controle";
   if (!data) return null;
   const setTab = (t: SpendingTab) => onFilter({ tab: t });
   return (
@@ -61,6 +63,7 @@ export function Spending({ filters, onFilter }: { filters: SpendingSearch; onFil
         ))}
       </div>
       <div key={tab} className="k-sp-body">
+        {tab === "controle" && <ControlTab data={data} onOpenCards={() => setTab("cartoes")} />}
         {tab === "categorias" && <CategoriesTab data={data} onOpenCategory={(id) => onFilter({ tab: "extrato", category: id ?? "none", type: "expense" })} />}
         {tab === "cartoes" && <CardsTab data={data} onAll={() => setTab("extrato")} />}
         {tab === "extrato" && <Transactions filters={filters} onFilter={onFilter} embedded />}
