@@ -53,7 +53,6 @@ export function Spending({ filters, onFilter }: { filters: SpendingSearch; onFil
         }
       />
       {mode === "demo" && <div className="mb-4"><DemoBadge /></div>}
-      <SpendHero data={data} />
       <div className="k-sp-tabs" role="tablist" aria-label="Seções de gastos">
         {TABS.map((t) => (
           <button key={t.key} type="button" role="tab" aria-selected={tab === t.key} className={tab === t.key ? "on" : ""} onClick={() => setTab(t.key)}>
@@ -71,51 +70,10 @@ export function Spending({ filters, onFilter }: { filters: SpendingSearch; onFil
   );
 }
 
-
-/* ---------- Resumo do mês, sempre visível no topo ---------- */
-
-function SpendHero({ data }: { data: FinanceData }) {
-  const [hide] = useHideValues();
-  const s = useMemo(() => {
-    const now = new Date();
-    const k = monthKeyOf(now);
-    const cur = monthSummary(data.transactions, k);
-    const prev = monthSummary(data.transactions, prevMonth(k)).expenses;
-    const day = now.getDate();
-    const daysIn = new Date(now.getFullYear(), now.getMonth() + 1, 0).getDate();
-    const avg = day > 0 ? cur.expenses / day : 0;
-    const top = categoryBreakdown(data.transactions, data.categories, k)[0];
-    return { k, cur, change: relativeChange(cur.expenses, prev), avg, forecast: avg * daysIn, top, pct: Math.min(1, day / daysIn) };
-  }, [data]);
-  const brl = (n: number) => (hide ? "R$ ••••" : formatBRL(n));
-  return (
-    <section className="k-sp-hero" aria-label="Resumo dos gastos do mês">
-      <div className="k-sp-hero-top">
-        <div>
-          <small className="capitalize">Gasto em {monthName(s.k)}</small>
-          <Money value={s.cur.expenses} className="k-sp-hero-v" />
-        </div>
-        {s.change !== null && (
-          <span className={`k-sp-chip ${s.change > 0 ? "up" : "down"}`}>
-            {s.change > 0 ? <ArrowUpRight /> : <ArrowDownLeft />}
-            {formatPercent(Math.abs(s.change))}
-          </span>
-        )}
-      </div>
-      <div className="k-sp-hero-bar" aria-hidden><i style={{ width: `${Math.max(2, s.pct * 100)}%` }} /></div>
-      <div className="k-sp-hero-grid">
-        <div><small>Média por dia</small><b>{brl(s.avg)}</b></div>
-        <div><small>Projeção do mês</small><b>{brl(s.forecast)}</b></div>
-        <div><small>Maior categoria</small><b className="truncate">{s.top ? s.top.name : "—"}</b></div>
-      </div>
-    </section>
-  );
-}
-
 /* ---------- Categorias: rosca grande + lista ---------- */
 
 const R = 120;
-const STROKE = 46;
+const STROKE = 26;
 const GAP = 3;
 
 function Donut({ slices, children }: { slices: CategorySlice[]; children: ReactNode }) {
@@ -177,53 +135,70 @@ function CategoriesTab({ data, onOpenCategory }: { data: FinanceData; onOpenCate
   const [editing, setEditing] = useState<CategorySlice | null>(null);
   return (
     <>
-      <div className="relative mb-5 overflow-hidden rounded-3xl border border-border bg-surface px-4 pb-6 pt-4">
-        <div aria-hidden className="pointer-events-none absolute left-1/2 top-24 size-72 -translate-x-1/2 rounded-full bg-primary/15 blur-3xl" />
-        <div className="relative mb-3 flex items-center justify-center gap-1">
-          <button type="button" aria-label="Mês anterior" onClick={() => setMonth(prevMonth(month))} className="press flex size-9 items-center justify-center rounded-full border border-border"><ChevronLeft className="size-4" /></button>
-          <span className="min-w-36 text-center text-sm font-semibold capitalize">{monthName(month)}</span>
-          <button type="button" aria-label="Próximo mês" disabled={sameMonth(month, now)} onClick={() => setMonth(nextMonth(month))} className="press flex size-9 items-center justify-center rounded-full border border-border disabled:opacity-30"><ChevronRight className="size-4" /></button>
+      <div className="k-cx-hero">
+        <div className="k-cx-nav">
+          <button type="button" aria-label="Mês anterior" onClick={() => setMonth(prevMonth(month))} className="press"><ChevronLeft /></button>
+          <span className="capitalize">{monthName(month)}</span>
+          <button type="button" aria-label="Próximo mês" disabled={sameMonth(month, now)} onClick={() => setMonth(nextMonth(month))} className="press"><ChevronRight /></button>
         </div>
         <Donut slices={slices}>
-          <small className="text-xs text-muted-foreground">Total gasto</small>
+          <small>Total gasto</small>
           <Money value={total} className="k-donut-total" />
-          <small className={change === null ? "text-muted-foreground" : change > 0 ? "text-rose-400" : "text-emerald-400"}>
-            {change === null ? "no mês" : `${change >= 0 ? "+" : "−"}${formatPercent(Math.abs(change))} vs. mês anterior`}
-          </small>
+          {change !== null && (
+            <span className={`k-cx-delta ${change > 0 ? "up" : "down"}`}>
+              {change > 0 ? <ArrowUpRight /> : <ArrowDownLeft />}
+              {formatPercent(Math.abs(change))} vs. mês anterior
+            </span>
+          )}
         </Donut>
+        {slices.length > 0 && (
+          <ul className="k-cx-legend" aria-label="Maiores categorias">
+            {slices.slice(0, 4).map((c) => (
+              <li key={c.categoryId ?? "none"}><i style={{ background: categoryColor(c.color) }} />{c.name}<b>{Math.round(c.share * 100)}%</b></li>
+            ))}
+          </ul>
+        )}
       </div>
 
       {slices.length ? (
-        <div className="space-y-3">
-          <h2 className="text-label text-muted-foreground">Por categoria</h2>
-          {slices.map((c) => {
-            const limit = c.categoryId ? limits[c.categoryId] : undefined;
-            const used = limit ? c.total / limit : null;
-            return (
-              <div key={c.categoryId ?? "none"} className="rounded-2xl border border-border bg-surface p-4">
-                <button type="button" className="press flex w-full items-center gap-3 text-left" onClick={() => onOpenCategory(c.categoryId)}>
-                  <CategoryIcon icon={c.icon} color={c.color} className="size-11 shrink-0 rounded-2xl" />
-                  <span className="min-w-0 flex-1"><b className="block truncate text-sm">{c.name}</b><small className="text-xs text-muted-foreground">{c.count} {c.count === 1 ? "movimentação" : "movimentações"} · {Math.round(c.share * 100)}% do mês</small></span>
-                  <Money value={c.total} className="text-sm font-semibold" />
-                  <ChevronRight className="size-4 text-muted-foreground" />
-                </button>
-                <div className="mt-3 h-1.5 overflow-hidden rounded-full bg-border"><i className="block h-full rounded-full transition-all duration-700" style={{ width: `${Math.max(3, c.share * 100)}%`, background: categoryColor(c.color) }} /></div>
-                {canBudget && c.categoryId && (
-                  <div className="k-cat-budget">
-                    {limit && used !== null ? (
-                      <>
-                        <div className="k-cat-meter" role="img" aria-label={`${Math.round(used * 100)}% do limite usado`}>
-                          <i className={used >= 1 ? "over" : used >= 0.8 ? "warn" : ""} style={{ width: `${Math.min(100, used * 100)}%` }} />
-                        </div>
-                        <span>{used >= 1 ? `Passou ${brl(c.total - limit)} do limite de ${brl(limit)}` : `${brl(limit - c.total)} restantes de ${brl(limit)}`}</span>
-                      </>
-                    ) : null}
-                    <button type="button" className="k-cat-edit" onClick={() => setEditing(c)}><Pencil /> {limit ? "Editar" : "Definir limite"}</button>
-                  </div>
-                )}
-              </div>
-            );
-          })}
+        <div>
+          <div className="k-cx-title"><h2>Por categoria</h2><small>{slices.length} {slices.length === 1 ? "categoria" : "categorias"}</small></div>
+          <div className="k-cx-list">
+            {slices.map((c, i) => {
+              const limit = c.categoryId ? limits[c.categoryId] : undefined;
+              const used = limit ? c.total / limit : null;
+              const col = categoryColor(c.color);
+              return (
+                <div key={c.categoryId ?? "none"} className="k-cx-item" style={{ animationDelay: `${Math.min(i, 8) * 40}ms` }}>
+                  <button type="button" className="k-cx-row press" onClick={() => onOpenCategory(c.categoryId)}>
+                    <CategoryIcon icon={c.icon} color={c.color} className="size-11 shrink-0 rounded-2xl" />
+                    <span className="k-cx-t">
+                      <b>{c.name}</b>
+                      <small>{c.count} {c.count === 1 ? "movimentação" : "movimentações"}</small>
+                    </span>
+                    <span className="k-cx-v">
+                      <Money value={c.total} />
+                      <em style={{ color: col }}>{Math.round(c.share * 100)}%</em>
+                    </span>
+                  </button>
+                  <div className="k-cx-bar"><i style={{ width: `${Math.max(3, c.share * 100)}%`, background: col }} /></div>
+                  {canBudget && c.categoryId && (
+                    <div className="k-cat-budget">
+                      {limit && used !== null ? (
+                        <>
+                          <div className="k-cat-meter" role="img" aria-label={`${Math.round(used * 100)}% do limite usado`}>
+                            <i className={used >= 1 ? "over" : used >= 0.8 ? "warn" : ""} style={{ width: `${Math.min(100, used * 100)}%` }} />
+                          </div>
+                          <span>{used >= 1 ? `Passou ${brl(c.total - limit)} do limite de ${brl(limit)}` : `${brl(limit - c.total)} restantes de ${brl(limit)}`}</span>
+                        </>
+                      ) : null}
+                      <button type="button" className="k-cat-edit" onClick={() => setEditing(c)}><Pencil /> {limit ? "Editar" : "Definir limite"}</button>
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
       ) : (
         <p className="k-sp-empty">
