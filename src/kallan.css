@@ -4476,7 +4476,9 @@ a[class*="k-"] {
 .k-lb-word { display: block; overflow: hidden; white-space: nowrap; max-width: 0; opacity: 0; margin-left: 0; font: 600 30px/1.2 var(--font-display); animation: k-lb-word 380ms cubic-bezier(.2,.8,.2,1) 300ms forwards; }
 .k-lb-word em { font-style: normal; font-weight: 400; color: var(--muted-foreground); }
 @keyframes k-lb-word { to { max-width: 230px; opacity: 1; margin-left: 12px; } }
-.k-launch.out { animation: k-launch-fade 260ms ease both; }
+.k-launch.out { animation: k-launch-fade 280ms ease 440ms both; }
+.k-launch.out .k-lb-word { animation: k-lb-word-out 420ms cubic-bezier(.5,0,.2,1) both; }
+@keyframes k-lb-word-out { from { max-width: 230px; opacity: 1; margin-left: 12px; } to { max-width: 0; opacity: 0; margin-left: 0; } }
 .k-launch.out .k-lb { transition: none; transform: none; }
 @keyframes k-launch-fade { to { opacity: 0; visibility: hidden; } }
 
@@ -4895,3 +4897,15 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .k-cx-bar { height: 6px; margin: 12px 0 0 56px; overflow: hidden; border-radius: 99px; background: var(--border); }
 .k-cx-bar i { display: block; height: 100%; border-radius: 99px; transition: width 0.7s cubic-bezier(0.2, 0.8, 0.2, 1); }
 .k-cx-item .k-cat-budget { margin: 10px 0 0 56px; }
+
+/* ===== Cartão de identidade ao conectar instituição ===== */
+.k-cn-id { margin-top: 14px; padding: 14px 16px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface-2); animation: k-up 0.45s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
+.k-cn-id > div { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; padding: 6px 0; }
+.k-cn-id > div + div { border-top: 1px solid var(--border); }
+.k-cn-id small { font-size: 12px; color: var(--muted-foreground); }
+.k-cn-id b { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
+.k-cn-id p { display: flex; align-items: center; gap: 6px; margin: 8px 0 0; font-size: 12px; color: var(--muted-foreground); }
+.k-cn-id p svg { width: 14px; height: 14px; flex: none; }
+.k-cn-decl { display: flex; align-items: flex-start; gap: 8px; margin-top: 10px; }
+.k-cn-decl input { width: 18px; height: 18px; flex: none; margin-top: 1px; }
+.k-cn-decl em { font-style: normal; font-size: 12px; line-height: 1.4; color: var(--muted-foreground); }

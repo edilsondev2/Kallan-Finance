@@ -22,7 +22,8 @@ const LaunchContext = createContext<LaunchApi | null>(null);
 
 /** Timing matches the brand reveal and the curtain exit in kallan.css. */
 const HOLD_MS = 900;
-const FADE_MS = 260;
+/** The name folds away leaving only the K (420 ms), then the cover fades (280 ms). */
+const FADE_MS = 740;
 /** Safety limit: the cover never stays longer than this even if the destination is slow. */
 const MAX_MS = 3500;
 

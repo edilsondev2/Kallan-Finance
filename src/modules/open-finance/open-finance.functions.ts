@@ -57,7 +57,7 @@ export const createConnectToken = createServerFn({ method: 'POST' })
  */
 export const startDirectConnection = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])
-  .inputValidator((d: unknown) => z.object({ institutionId: z.string().regex(/^\d+$/), cpf: z.string().max(20).refine(isValidCpf), origin: z.string().regex(/^https:\/\/[a-z0-9.-]+(:\d+)?$/i).max(200) }).parse(d))
+  .inputValidator((d: unknown) => z.object({ institutionId: z.string().regex(/^\d+$/), cpf: z.string().max(20).refine(isValidCpf).optional(), declared: z.boolean().optional(), origin: z.string().regex(/^https:\/\/[a-z0-9.-]+(:\d+)?$/i).max(200) }).parse(d))
   .handler(async ({ data, context }): Promise<{ itemId: string | null; authUrl: string | null }> => {
     (await import('@/lib/rate-limit.server')).rateLimit(`startDirectConnection:${context.userId}`, 6, 60000);
     await assertConnectionSlot(context.userId);
@@ -68,9 +68,16 @@ export const startDirectConnection = createServerFn({ method: 'POST' })
     const { getRequest } = await import('@tanstack/react-start/server');
     const host = getRequest()?.headers.get('x-forwarded-host') ?? getRequest()?.headers.get('host') ?? '';
     if (new URL(data.origin).host !== host) return { itemId: null, authUrl: null };
+    // The CPF linked to the account is reused (the user is never asked again and cannot swap it); the first time it needs a declaration.
+    const { readDoc, bindDoc } = await import('@/modules/account/doc.server');
+    const linked = await readDoc(context.userId);
+    const cpf = linked && linked.length === 11 ? linked : data.cpf ? onlyDigits(data.cpf) : null;
+    if (!cpf) throw new Error('Informe seu CPF para continuar.');
+    if (!linked && data.declared !== true) throw new Error('Confirme que o CPF é seu para continuar.');
     try {
-      const created = await provider.createItem(context.userId, Number(data.institutionId), onlyDigits(data.cpf), `${data.origin}/open-finance?src=kallan`);
+      const created = await provider.createItem(context.userId, Number(data.institutionId), cpf, `${data.origin}/open-finance?src=kallan`);
       await rememberPending(context.userId, created.itemId);
+      if (!linked && created.authUrl) await bindDoc(context.userId, cpf).catch(() => undefined);
       return created;
     } catch {
       return { itemId: null, authUrl: null };
