@@ -26,8 +26,8 @@ export const startCheckout = createServerFn({ method: 'POST' })
       const u = (await supabaseAdmin.auth.admin.getUserById(context.userId)).data.user;
       const email = u?.email;
       if (!email) throw new Error('Sua conta precisa de um e-mail para a cobrança.');
-      const meta = (u?.user_metadata ?? {}) as Record<string, unknown>;
-      const name = String(meta['full_name'] ?? meta['name'] ?? email.split('@')[0]).slice(0, 80);
+      const { accountName } = await import('@/modules/account/doc.server');
+      const name = (await accountName(context.userId)) || email.split('@')[0] || 'Cliente';
       const { startCheckout: go } = await import('./billing.server');
       return await go({ userId: context.userId, email, name, cpfCnpj: data.cpfCnpj ? onlyDigits(data.cpfCnpj) : null, declared: data.declared === true, plan: data.plan });
     } catch (e) { throw SAFE(e); }
