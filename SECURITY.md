@@ -50,3 +50,10 @@
 - Histórico da IA fica em `ai_conversations`/`ai_messages` (RLS por usuário); entra na exportação e na exclusão de conta. O registro de uso/custo fica em `ai_messages.payload` (sem texto das conversas nos logs).
 - `ai_conversations.agent` tem CHECK; o chat usa `financeiro`.
 - Pendentes de decisão: restringir `profiles` (hoje legível por qualquer usuário logado, por causa da Comunidade); CSP de scripts/conexões; limite de tentativas global (hoje em memória por instância); revisão de Auth no painel.
+
+## Pagamentos (Asaas) — adicionado em 21/12/2026
+- Chave da API e `ASAAS_WEBHOOK_TOKEN` só em segredos do servidor. O webhook responde 503 sem o token, compara com `timingSafeEqual`, limita o corpo a 50 KB e **relê o pagamento na API do Asaas** antes de liberar qualquer plano (um aviso forjado não libera nada). Só libera se o valor pago for o preço do plano; idempotente por pagamento.
+- CPF/CNPJ fica em `app_metadata` do Supabase Auth (somente o servidor escreve; o usuário não edita pelo navegador), é pedido uma vez, mostrado mascarado e bloqueado contra uso em outra conta. Troca só pelo suporte.
+- Excluir a conta cancela antes a assinatura no Asaas; se o cancelamento falhar, a exclusão para e pede nova tentativa (ninguém é cobrado depois de sair).
+- Limite de tentativas: contratar 5/10 min, reembolso 3/h, cancelar 5/10 min, pesquisa na web da IA 15/h.
+- Pendente no painel: domínio próprio estável para a URL do webhook; ativar a fila do Asaas e alertas de falha.

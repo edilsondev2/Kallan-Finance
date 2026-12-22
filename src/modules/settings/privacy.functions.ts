@@ -59,6 +59,17 @@ export const deleteMyAccount = createServerFn({ method: 'POST' })
     (await import('@/lib/rate-limit.server')).rateLimit(`deleteMyAccount:${context.userId}`, 3, 600000);
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     const uid = context.userId;
+    // 0. A paid subscription must stop charging BEFORE anything is erased. If Asaas cannot be reached the deletion stops, so nobody is charged after leaving.
+    try {
+      const sub = await supabaseAdmin.from('subscriptions').select('provider, provider_ref').eq('user_id', uid).maybeSingle();
+      if (sub.data?.provider === 'asaas' && sub.data.provider_ref?.startsWith('sub_')) {
+        const asaas = await import('./../billing/asaas.server');
+        if (asaas.asaasConfigured()) {
+          try { await asaas.cancelSubscription(sub.data.provider_ref); }
+          catch (e) { if (!(e instanceof asaas.AsaasError && e.status === 404)) throw new Error('Não foi possível cancelar sua assinatura agora. Nada foi excluído; tente de novo em instantes.'); }
+        }
+      }
+    } catch (e) { if (e instanceof Error && e.message.startsWith('Não foi possível cancelar')) throw e; /* subscriptions table not created yet */ }
     // 1. End bank consents at the provider (best effort: a failure must not trap the person's right to erasure).
     try {
       const { MalvoProvider } = await import('./../open-finance/malvo.server');
