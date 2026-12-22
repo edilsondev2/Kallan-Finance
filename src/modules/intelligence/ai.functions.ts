@@ -54,11 +54,27 @@ async function answer(data: z.infer<typeof askSchema>, context: AskCtx, remainin
     const shop = await import('./product-search');
     const intent = shop.detectShoppingIntent(last.text);
     const search = intent.search ? await import('./product-search.server') : null;
+    const research = !intent.search ? shop.detectResearchIntent(last.text) : { research: false, query: '' };
+    const rsearch = research.research ? await import('./product-search.server') : null;
+    const afford = await import('./afford');
+    // Our own numbers never leave the server: the cross-check below is computed here, after the web answer comes back.
+    const budget = async () => { try { return afford.budgetOf(await ai.loadFinanceForAI(context.supabase)); } catch { return null; } };
     if (intent.search && search?.searchEnabled()) {
       const found = await search.searchProducts(context.userId, intent.query);
       products = found.results;
-      text = shop.buildAnalysis(found.results);
+      text = shop.buildAnalysis(found.results).split('\n').filter((l) => !l.startsWith('Se quiser, pergunte')).join('\n');
+      const best = found.results.offers[0];
+      const b = best ? await budget() : null;
+      if (best && b) {
+        const total = best.priceBrl + (best.shipping.brl ?? 0);
+        text += `\n\n${afford.affordLines(b, total, best.installments).join('\n')}`;
+      }
       record = { ...found.record, user_visible: 'products' };
+    } else if (research.research && rsearch?.searchEnabled()) {
+      const found = await rsearch.researchWeb(context.userId, research.query);
+      const b = await budget();
+      text = `${found.text}${found.sources.length ? `\n\nFontes: ${found.sources.map((s) => `${s.title} (${s.url})`).join(' · ')}` : ''}${b ? `\n\n${afford.budgetSummary(b)}` : ''}`;
+      record = { ...found.record, user_visible: 'research' };
     } else {
       const finance = await ai.loadFinanceForAI(context.supabase);
       const agent = await ai.loadAgent(context.supabase, context.userId);

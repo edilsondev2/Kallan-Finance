@@ -242,3 +242,30 @@ export function extractJsonLdImage(html: string, pageUrl: string): string | null
   }
   return null;
 }
+
+
+// ---------- general research (travel, prices, quotes, places…) ----------
+
+const RESEARCH_TOPIC = /\b(hotel|hoteis|hospedagem|pousada|resort|airbnb|passagem|passagens|voo|voos|viagem|viajar|pacote|cruzeiro|ingresso|ingressos|show|festival|restaurante|aluguel de carro|locadora|cotacao|dolar|euro|bitcoin|previsao do tempo|lancamento|quando (sai|lanca|estreia)|roteiro|curso|faculdade|plano de saude|seguro (viagem|auto|carro)|carro (novo|usado|zero)|tabela fipe|financiamento|imovel|apartamento)\b/;
+const RESEARCH_ASK = /\b(consult[ae]r?|pesquis[ae]r?|procur[ae]r?|busc[ae]r?|quanto (custa|fica|sai|esta|ta)|valor(es)?|preco(s)?|reserv[ae]r?|compar[ae]r?|melhor(es)?|me (ache|achar|mostre|mostra|indica|indique|recomenda|recomende|ajuda)|quero (viajar|ir|fazer|alugar|um|uma)|planej[ae]r?|vale a pena|cotacao)\b/;
+
+export type ResearchIntent = { research: boolean; query: string };
+
+/** Anything that needs the open web (not a product card, not the user's own money): hotels, trips, quotes, places, launches. */
+export function detectResearchIntent(text: string): ResearchIntent {
+  const raw = text.replace(/\s+/g, ' ').trim().slice(0, 400);
+  const t = norm(raw);
+  if (!t || t.length < 8) return { research: false, query: '' };
+  if (OWN_FINANCE.test(t) && !/\bquanto custa\b|\bmelhor preco\b/.test(t)) return { research: false, query: '' };
+  if (!RESEARCH_TOPIC.test(t) || !RESEARCH_ASK.test(t)) return { research: false, query: '' };
+  return { research: true, query: raw };
+}
+
+export const RESEARCH_SYSTEM_RULES = [
+  'Você é o pesquisador da Kallan IA para consumidores no Brasil. Use a ferramenta de busca na web e responda em português do Brasil.',
+  'Responda de forma direta, em no máximo 900 caracteres: 3 a 5 opções ou fatos com valores e datas, só o que as páginas consultadas confirmam.',
+  'Sempre informe de onde veio cada valor (nome do site) e avise que preços mudam e devem ser conferidos antes de pagar.',
+  'Nunca invente preços, datas, disponibilidade, avaliações ou links. Se não achar com segurança, diga isso.',
+  'Você NÃO consegue reservar, comprar nem pagar nada: quando o pedido for reservar, entregue as melhores opções com o site onde a pessoa pode concluir.',
+  'Não peça nem use dados pessoais ou financeiros da pessoa.',
+].join('\n');

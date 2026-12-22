@@ -59,6 +59,7 @@ const DOCS: Record<Doc, { title: string; intro: string; sections: Section[] }> =
       { h: "Limites", p: ["Pode errar ou interpretar mal. Não dá recomendação de investimento nem aconselhamento jurídico/tributário. Em decisões grandes, fale com um profissional."] },
       { h: "Histórico", p: ["Suas perguntas e as respostas ficam salvas na sua conta para você retomar a conversa, e são apagadas com a conta."] },
       { h: "Agentes", p: ["Você escolhe o estilo da resposta (Kallan, Analista, Planejador ou Estrategista) no menu do chat. O modelo e as regras são os mesmos; muda só o jeito de falar. Todos os agentes consideram, quando ajuda, seus desejos e projetos abertos."] },
+      { h: "Pesquisa na internet", p: ["Quando você pede preços, ofertas, hotéis, passagens ou cotações, a Kallan IA pesquisa na internet. Nesse caso só o texto da sua pergunta vai para o buscador; saldos, movimentações e demais dados financeiros não saem do Kallan. O cruzamento com o seu orçamento (quanto sobra por mês, se cabe à vista ou parcelado) é calculado por nós, depois que a pesquisa volta. Os valores mostram a fonte e podem mudar: confira no site antes de pagar. A Kallan IA não reserva nem compra nada por você."] },
       { h: "Privacidade", p: ["Cada pergunta envia ao provedor de IA um resumo dos seus números e o histórico recente da conversa. Use “ocultar valores” para que ela fale só em proporções."] },
     ],
   },
