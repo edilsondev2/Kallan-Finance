@@ -5017,3 +5017,27 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .k-ctl-line { display: flex; align-items: baseline; gap: 8px; }
 .k-ctl-line > span { font-size: 15px; font-weight: 600; color: var(--muted-foreground); }
 .k-ctl-hero p.k-ctl-msg { font-size: 15px; font-weight: 500; color: var(--foreground); }
+
+/* ===== Categorias: o que mudou ===== */
+.k-cc { margin: 0 0 16px; padding: 16px; border: 1px solid var(--border); border-radius: 24px; background: var(--surface); }
+.k-cc h2 { font-size: 17px; font-weight: 700; }
+.k-cc > p { margin: 2px 0 0; font-size: 12px; color: var(--muted-foreground); }
+.k-cc p.k-cc-ok { margin-top: 10px; font-size: 13px; color: var(--muted-foreground); }
+.k-cc ul { display: grid; gap: 8px; margin: 12px 0 0; padding: 0; list-style: none; }
+.k-cc li { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 16px; background: var(--surface-2); }
+.k-cc li span { min-width: 0; flex: 1; }
+.k-cc li b { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+.k-cc li small { font-size: 12px; color: var(--muted-foreground); }
+.k-cc li em { font-style: normal; font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.k-cc li.up em { color: #fb7185; }
+.k-cc li.down em { color: #34d399; }
+.k-cs-sort { display: flex; align-items: center; gap: 8px; margin: 0 0 12px; overflow-x: auto; scrollbar-width: none; font-size: 12px; color: var(--muted-foreground); }
+.k-cs-sort::-webkit-scrollbar { display: none; }
+.k-cs-sort button { flex: none; padding: 6px 12px; border: 1px solid var(--border); border-radius: 999px; font-size: 12px; font-weight: 500; }
+.k-cs-sort button.on { border-color: var(--primary); color: var(--primary); background: color-mix(in srgb, var(--primary) 14%, transparent); }
+.k-ct-d { font-size: 12px; font-weight: 600; }
+.k-ct-d.up { color: #fb7185; }
+.k-ct-d.down { color: #34d399; }
+.k-ct-spark { display: block; width: 100%; height: 28px; margin-top: 8px; overflow: visible; }
+.k-ct-spark polyline { stroke: var(--ct); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; vector-effect: non-scaling-stroke; opacity: 0.9; }
+.k-ct-spark circle { fill: var(--ct); }

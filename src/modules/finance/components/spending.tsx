@@ -16,7 +16,7 @@ import { formatBRL, formatDate, formatPercent, parseLocalDate, toNumber } from "
 import { useHideValues } from "@/modules/settings/queries";
 import { useBudgets, useSetBudget } from "../budgets";
 import { useFinanceData } from "../queries";
-import { categoryBreakdown, countsAsFlow, financialPosition, isSettledCardBill, monthKeyOf, monthSummary, prevMonth, relativeChange, type CategorySlice, type MonthKey } from "../calculations";
+import { categoryBreakdown, countsAsFlow, financialPosition, isSettledCardBill, monthKeyOf, prevMonth, type CategorySlice, type MonthKey } from "../calculations";
 import type { FinanceData, Transaction } from "../types";
 import { FinanceEditor } from "./editor";
 import { Transactions, type TransactionFilters } from "./transactions";
@@ -90,8 +90,39 @@ function CategoriesTab({ data, onOpenCategory }: { data: FinanceData; onOpenCate
   const [view, setView] = useState<"cat" | "shop">("cat");
   const slices = useMemo(() => categoryBreakdown(data.transactions, data.categories, month), [data, month]);
   const total = slices.reduce((s, c) => s + c.total, 0);
-  const prev = useMemo(() => monthSummary(data.transactions, prevMonth(month)).expenses, [data, month]);
-  const change = relativeChange(total, prev);
+  // Home already shows the month's total and daily line. Here we answer "what changed?": each category against the previous
+  // month (same days only while the month is still running, so a half month is never compared with a full one) and its last 6 months.
+  const trend = useMemo(() => {
+    const isNow = sameMonth(month, monthKeyOf(new Date()));
+    const maxDay = isNow ? new Date().getDate() : 31;
+    const upTo = data.transactions.filter((t) => Number(t.occurred_on.slice(8, 10)) <= maxDay);
+    const before = new Map(categoryBreakdown(upTo, data.categories, prevMonth(month)).map((c) => [c.categoryId ?? "none", c.total]));
+    const months: MonthKey[] = [];
+    let k = month;
+    for (let i = 0; i < 6; i++) { months.unshift(k); k = prevMonth(k); }
+    const series = new Map<string, number[]>();
+    months.forEach((mk, i) => {
+      for (const c of categoryBreakdown(data.transactions, data.categories, mk)) {
+        const key = c.categoryId ?? "none";
+        const arr = series.get(key) ?? new Array<number>(6).fill(0);
+        arr[i] = c.total; series.set(key, arr);
+      }
+    });
+    return { before, series, days: isNow ? maxDay : null };
+  }, [data, month]);
+  const rows = useMemo(() => slices.map((c) => {
+    const key = c.categoryId ?? "none";
+    const was = trend.before.get(key) ?? 0;
+    return { c, was, diff: c.total - was, pct: was >= 30 ? (c.total - was) / was : null, spark: trend.series.get(key) ?? [] };
+  }), [slices, trend]);
+  const gone = useMemo(() => [...trend.before].filter(([key, v]) => v >= 50 && !slices.some((c) => (c.categoryId ?? "none") === key)).length, [trend, slices]);
+  const [sort, setSort] = useState<"spend" | "change">("spend");
+  const ordered = useMemo(() => (sort === "spend" ? rows : [...rows].sort((a, b) => b.diff - a.diff)), [rows, sort]);
+  const moved = useMemo(() => {
+    const ups = rows.filter((r) => r.diff >= 50 && r.was > 0).sort((a, b) => b.diff - a.diff).slice(0, 2);
+    const downs = rows.filter((r) => r.diff <= -50).sort((a, b) => a.diff - b.diff).slice(0, 1);
+    return [...ups, ...downs];
+  }, [rows]);
   const shops = useMemo(() => {
     const acc = new Map<string, { label: string; total: number; count: number }>();
     for (const t of data.transactions) {
@@ -108,7 +139,7 @@ function CategoriesTab({ data, onOpenCategory }: { data: FinanceData; onOpenCate
   const limits = budgets.data?.byCategory ?? {};
   const canBudget = budgets.data?.available === true;
   const [editing, setEditing] = useState<CategorySlice | null>(null);
-  const tile = (c: CategorySlice, i: number, big: boolean) => {
+  const tile = (c: CategorySlice, i: number, big: boolean, r: { was: number; diff: number; pct: number | null; spark: number[] }) => {
     const limit = c.categoryId ? limits[c.categoryId] : undefined;
     const used = limit ? c.total / limit : null;
     const col = categoryColor(c.color);
@@ -119,7 +150,10 @@ function CategoriesTab({ data, onOpenCategory }: { data: FinanceData; onOpenCate
           <em>{Math.round(c.share * 100)}%</em>
           <b>{c.name}</b>
           <Money value={c.total} className="k-ct-v" />
-          <small>{c.count} {c.count === 1 ? "movimentação" : "movimentações"}</small>
+          <small className={`k-ct-d ${r.was <= 0 ? "" : r.diff > 0 ? "up" : r.diff < 0 ? "down" : ""}`}>
+            {r.was <= 0 ? `${c.count} ${c.count === 1 ? "movimentação" : "movimentações"}` : r.diff === 0 ? "Igual ao mês passado" : `${r.diff > 0 ? "▲" : "▼"} ${brl(Math.abs(r.diff))}${r.pct !== null ? ` (${r.pct > 0 ? "+" : "−"}${Math.round(Math.abs(r.pct) * 100)}%)` : ""} vs. mês passado`}
+          </small>
+          <Spark values={r.spark} />
         </button>
         {canBudget && c.categoryId && (
           <div className="k-ct-budget">
@@ -145,28 +179,24 @@ function CategoriesTab({ data, onOpenCategory }: { data: FinanceData; onOpenCate
         <button type="button" aria-label="Próximo mês" disabled={sameMonth(month, now)} onClick={() => setMonth(nextMonth(month))} className="press"><ChevronRight /></button>
       </div>
 
-      <section className="k-cs-hero" aria-label="Total gasto no mês">
-        <small>Total gasto</small>
-        <Money value={total} className="k-cs-total" />
-        {change !== null && (
-          <span className={`k-cx-delta ${change > 0 ? "up" : "down"}`}>
-            {change > 0 ? <ArrowUpRight /> : <ArrowDownLeft />}
-            {formatPercent(Math.abs(change))} vs. mês anterior
-          </span>
-        )}
-        {slices.length > 0 && (
-          <>
-            <div className="k-cs-bar" role="img" aria-label="Divisão dos gastos por categoria">
-              {slices.map((c) => <i key={c.categoryId ?? "none"} style={{ flexGrow: Math.max(c.share, 0.015), background: categoryColor(c.color) }} />)}
-            </div>
-            <ul className="k-cx-legend" aria-label="Maiores categorias">
-              {slices.slice(0, 4).map((c) => (
-                <li key={c.categoryId ?? "none"}><i style={{ background: categoryColor(c.color) }} />{c.name}<b>{Math.round(c.share * 100)}%</b></li>
+      {slices.length > 0 && (
+        <section className="k-cc" aria-label="O que mudou">
+          <h2>O que mudou{trend.days ? ` até o dia ${trend.days}` : ""}</h2>
+          <p>{`Comparado com ${monthName(prevMonth(month))}${trend.days ? `, mesmos ${trend.days} dias` : ""}.`}</p>
+          {moved.length ? (
+            <ul>
+              {moved.map((r) => (
+                <li key={r.c.categoryId ?? "none"} className={r.diff > 0 ? "up" : "down"}>
+                  <CategoryIcon icon={r.c.icon} color={r.c.color} className="size-9 shrink-0 rounded-xl" />
+                  <span><b>{r.c.name}</b><small>{r.diff > 0 ? "gastou mais" : "gastou menos"}</small></span>
+                  <em>{r.diff > 0 ? "+" : "−"}{brl(Math.abs(r.diff))}</em>
+                </li>
               ))}
             </ul>
-          </>
-        )}
-      </section>
+          ) : <p className="k-cc-ok">Nada mudou de forma relevante nas categorias. Seu padrão está estável.</p>}
+          {gone > 0 && <p className="k-cc-ok">{gone} {gone === 1 ? "categoria que tinha gasto" : "categorias que tinham gasto"} no mês passado ainda não {gone === 1 ? "teve" : "tiveram"} nenhum agora.</p>}
+        </section>
+      )}
 
       {slices.length > 0 && (
         <div className="k-cs-seg" role="tablist" aria-label="Agrupar por">
@@ -175,9 +205,17 @@ function CategoriesTab({ data, onOpenCategory }: { data: FinanceData; onOpenCate
         </div>
       )}
 
+      {slices.length > 0 && view === "cat" && (
+        <div className="k-cs-sort" role="group" aria-label="Ordenar categorias">
+          <span>Ordenar por</span>
+          <button type="button" className={sort === "spend" ? "on" : ""} onClick={() => setSort("spend")}>Maior gasto</button>
+          <button type="button" className={sort === "change" ? "on" : ""} onClick={() => setSort("change")}>O que mais subiu</button>
+        </div>
+      )}
+
       {slices.length ? (
         view === "cat" ? (
-          <div className="k-ct-grid">{slices.map((c, i) => tile(c, i, i === 0))}</div>
+          <div className="k-ct-grid">{ordered.map((r, i) => tile(r.c, i, sort === "spend" && i === 0, r))}</div>
         ) : (
           <ol className="k-cs-shops">
             {shops.map((r, i) => (
@@ -204,6 +242,20 @@ function CategoriesTab({ data, onOpenCategory }: { data: FinanceData; onOpenCate
       )}
       <BudgetDialog slice={editing} current={editing?.categoryId ? limits[editing.categoryId] : undefined} onClose={() => setEditing(null)} />
     </>
+  );
+}
+
+/** Last 6 months of one category; the last point (this month) is drawn as a dot. */
+function Spark({ values }: { values: number[] }) {
+  if (values.length < 2 || Math.max(...values) <= 0) return null;
+  const W = 120, H = 28, max = Math.max(...values);
+  const pts = values.map((v, i) => [(i / (values.length - 1)) * W, H - 3 - (v / max) * (H - 8)] as const);
+  const last = pts[pts.length - 1]!;
+  return (
+    <svg className="k-ct-spark" viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Gasto dos últimos 6 meses nesta categoria" preserveAspectRatio="none">
+      <polyline points={pts.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(" ")} fill="none" />
+      <circle cx={last[0]} cy={last[1]} r="3" />
+    </svg>
   );
 }
 
