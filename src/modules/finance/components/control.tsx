@@ -52,37 +52,53 @@ function Hero({ p, brl }: { p: Pulse; brl: (n: number) => string }) {
   if (p.status === "nodata") {
     return (
       <section className="k-ctl-hero nodata">
-        <small>Quanto posso gastar por dia</small>
-        <b>Ainda sem dados</b>
-        <p>Conecte uma conta ou registre suas entradas e gastos. Com isso eu calculo, todo dia, quanto você pode gastar sem estourar o mês.</p>
+        <small>Sugestão de gasto por dia</small>
+        <b>Ainda sem dados suficientes</b>
+        <p>Conecte uma conta ou registre as entradas e gastos de pelo menos um mês inteiro. Sem isso eu não calculo um valor: prefiro não chutar com o seu dinheiro.</p>
       </section>
     );
   }
-  const title = p.status === "over" ? "Orçamento do mês esgotado" : p.status === "tight" ? "Ritmo pede cuidado" : "Hoje você pode gastar";
   const budget = Math.max(1, p.expectedIncome - p.goalReserve - p.committed);
   const used = Math.min(1, p.spent / budget);
+  const over = p.status === "over";
+  const title = over ? (p.limitedBy === "overdue" ? "Atenção: fatura vencida" : "Segure os gastos variáveis") : p.status === "tight" ? "Ritmo pede cuidado" : "Sugestão de gasto por dia";
   return (
-    <section className={`k-ctl-hero ${p.status}`} aria-label="Quanto posso gastar hoje">
+    <section className={`k-ctl-hero ${p.status}`} aria-label="Sugestão de gasto por dia">
       <small>{title}</small>
-      {p.status === "over" ? <Money value={Math.abs(p.remaining)} className="k-ctl-big" /> : <Money value={p.perDay} className="k-ctl-big" />}
-      <p>
-        {p.status === "over"
-          ? "acima do que você costuma receber, contando metas e contas fixas. Segure os gastos variáveis até entrar dinheiro."
-          : `por dia, até o fim do mês (${p.daysLeft} ${p.daysLeft === 1 ? "dia" : "dias"}). Sobram ${brl(p.remaining)} no mês.`}
-      </p>
+      {over ? (
+        <p className="k-ctl-msg">
+          {p.limitedBy === "overdue"
+            ? `Você tem ${brl(p.overdue)} em fatura vencida. Regularize isso antes de gastar com qualquer outra coisa, para evitar juros e multa.`
+            : p.limitedBy === "cash"
+              ? `O seu saldo livre hoje (${brl(Math.max(0, p.cash ?? 0))}, já descontadas as faturas abertas) não sobra para gastos variáveis até o fim do mês.`
+              : "Pelo que você costuma receber, o valor do mês já foi usado, contando metas, contas fixas e uma margem de segurança. Evite gastos que não sejam essenciais até entrar dinheiro."}
+        </p>
+      ) : (
+        <>
+          <div className="k-ctl-line"><span>até</span><Money value={p.perDay} className="k-ctl-big" /><span>por dia</span></div>
+          <p>
+            Até o fim do mês ({p.daysLeft} {p.daysLeft === 1 ? "dia" : "dias"}). É uma estimativa com folga embutida, não um valor garantido.
+            {p.limitedBy === "cash" && ` O que limita é o seu saldo livre de hoje, ${brl(Math.max(0, p.cash ?? 0))}, já descontadas as faturas abertas.`}
+          </p>
+        </>
+      )}
       {p.status === "tight" && p.usualPerDay !== null && <p className="warn">Seu gasto habitual é de {brl(p.usualPerDay)} por dia, acima do que cabe agora.</p>}
+      {p.confidence === "low" && <p className="warn">Estimativa inicial: ainda tenho menos de dois meses do seu histórico, então a margem de segurança é maior.</p>}
+      {p.stale && <p className="warn">Seus últimos registros são antigos. Atualize ou conecte as contas para este valor refletir a realidade.</p>}
       <div className="k-ctl-meter" role="img" aria-label={`${Math.round(used * 100)}% do orçamento do mês usado`}><i style={{ width: `${Math.max(2, used * 100)}%` }} /></div>
       <div className="k-ctl-meter-t"><span>Gasto {brl(p.spent)}</span><span>de {brl(budget)}</span></div>
       <details className="k-ctl-how">
         <summary>Como calculamos</summary>
         <ul>
-          <li><span>Renda esperada (média dos últimos meses)</span><b>{brl(p.expectedIncome)}</b></li>
+          <li><span>Renda esperada (o mês mais baixo dos últimos 3)</span><b>{brl(p.expectedIncome)}</b></li>
           {p.goalReserve > 0 && <li><span>− Reserva mensal para suas metas</span><b>{brl(p.goalReserve)}</b></li>}
           {p.committed > 0 && <li><span>− Contas fixas que ainda não vieram</span><b>{brl(p.committed)}</b></li>}
           <li><span>− Já gasto neste mês</span><b>{brl(p.spent)}</b></li>
-          <li className="t"><span>= Sobra para o resto do mês</span><b>{brl(p.remaining)}</b></li>
+          {p.margin > 0 && <li><span>− Margem de segurança</span><b>{brl(p.margin)}</b></li>}
+          {p.cash !== null && <li><span>Saldo livre hoje (contas − faturas abertas)</span><b>{brl(p.cash)}</b></li>}
+          <li className="t"><span>= Sobra segura para o resto do mês</span><b>{brl(Math.max(0, p.remaining))}</b></li>
         </ul>
-        <small>É uma estimativa com base no seu histórico. Compra no cartão conta no dia da compra; pagar a fatura não conta de novo.</small>
+        <small>Usamos sempre o menor entre a conta do orçamento e o saldo que você tem hoje, e arredondamos para baixo. Só entra o que está registrado ou conectado: aluguel pago em dinheiro, boletos, empréstimos e outros compromissos que não aparecem no app não são descontados. Compra no cartão conta no dia da compra. Isto não é recomendação financeira nem garantia.</small>
       </details>
     </section>
   );

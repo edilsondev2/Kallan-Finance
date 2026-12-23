@@ -5013,3 +5013,7 @@ html, body { touch-action: manipulation; -webkit-text-size-adjust: 100%; }
 .k-mem-list button svg { width: 16px; height: 16px; }
 .k-mem-empty { margin: 0; padding: 18px 8px; text-align: center; font-size: 13px; color: var(--muted-foreground); }
 .k-mem-clear { align-self: center; padding: 10px 16px; border-radius: 999px; font-size: 13px; font-weight: 600; color: #fb7185; }
+
+.k-ctl-line { display: flex; align-items: baseline; gap: 8px; }
+.k-ctl-line > span { font-size: 15px; font-weight: 600; color: var(--muted-foreground); }
+.k-ctl-hero p.k-ctl-msg { font-size: 15px; font-weight: 500; color: var(--foreground); }

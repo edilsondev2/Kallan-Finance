@@ -1,4 +1,4 @@
-import { categoryBreakdown, countsAsFlow, inMonth, monthKeyOf, monthSummary, normalizeDescription, prevMonth, recurringExpenses, type MonthKey } from "./calculations";
+import { categoryBreakdown, financialPosition, countsAsFlow, inMonth, monthKeyOf, monthSummary, normalizeDescription, prevMonth, recurringExpenses, type MonthKey } from "./calculations";
 import { budgetOf } from "@/modules/intelligence/afford";
 import { parseLocalDate, toNumber } from "@/lib/format";
 import type { FinanceData, Transaction } from "./types";
@@ -12,8 +12,20 @@ export type PulseStatus = "ok" | "tight" | "over" | "nodata";
 export type PulseAlert = { id: string; tone: "attention" | "positive" | "neutral"; title: string; text: string };
 export type Upcoming = { id: string; label: string; amount: number; date: string; overdue: boolean };
 
+/** Why the suggestion is what it is: the plan's own math, the money actually in the bank, or something overdue that comes first. */
+export type PulseLimit = "budget" | "cash" | "overdue";
+
 export type Pulse = {
   status: PulseStatus;
+  limitedBy: PulseLimit;
+  /** Money in accounts today minus unpaid card bills; null when no account is connected (then we cannot know it). */
+  cash: number | null;
+  /** "low" with less than two full months of income history. */
+  confidence: "low" | "ok";
+  /** Last record is old: the numbers may be behind reality. */
+  stale: boolean;
+  overdue: number;
+  margin: number;
   day: number;
   daysInMonth: number;
   daysLeft: number;
@@ -55,21 +67,34 @@ export function buildPulse(d: FinanceData, limits: Record<string, number> = {}, 
   const spent = cur[day - 1] ?? 0;
   const here = monthSummary(d.transactions, k);
 
-  // Expected income: the usual of the last full months, or what already came this month if that is higher.
+  // Expected income is deliberately cautious: the LOWEST of the last full months (or what already came this month, if more).
+  // Income that is irregular or late must not turn into spending permission.
   const incomes: number[] = [];
   let m = pk;
   for (let i = 0; i < 3; i++) { const s = monthSummary(d.transactions, m); if (s.income > 0) incomes.push(s.income); m = prevMonth(m); }
-  const usualIncome = incomes.length ? incomes.reduce((a, b) => a + b, 0) / incomes.length : 0;
-  const expectedIncome = r2(Math.max(usualIncome, here.income));
+  const expectedIncome = r2(Math.max(incomes.length ? Math.min(...incomes) : 0, here.income));
 
   // Recurring bills not seen yet this month are still to come.
   const seen = new Set(d.transactions.filter((t) => spendOf(t) && inMonth(t.occurred_on, k)).map((t) => normalizeDescription(t.description)));
   const committed = r2(recurringExpenses(d.transactions, k).filter((r) => !seen.has(r.key)).reduce((a, r) => a + r.averageAmount, 0));
   const goalReserve = r2(budgetOf(d, now).goalReserve);
 
-  const remaining = r2(expectedIncome - goalReserve - committed - spent);
+  const budgetLeft = r2(expectedIncome - goalReserve - committed - spent);
+  const confidence: "low" | "ok" = incomes.length >= 2 ? "ok" : "low";
+  // Safety margin for what never gets recorded (10%, 20% while the history is short), taken only from money that is still free.
+  const margin = budgetLeft > 0 ? r2(budgetLeft * (confidence === "low" ? 0.2 : 0.1)) : 0;
+  const pos = financialPosition(d.accounts, d.investments, d.invoices, d.cards);
+  const cash = d.accounts.length ? r2(pos.availableCash - pos.obligations) : null;
+  const overdue = r2(pos.overdueInvoices);
+
+  let remaining = r2(budgetLeft - margin);
+  let limitedBy: PulseLimit = "budget";
+  // Never suggest more than the money that is really there once the open card bills are paid.
+  if (cash !== null && cash < remaining) { remaining = r2(cash); limitedBy = "cash"; }
+  if (overdue > 0) limitedBy = "overdue";
   const daysLeft = Math.max(1, dim - day + 1);
-  const perDay = r2(Math.max(0, remaining) / daysLeft);
+  // Rounded DOWN to whole reais: the suggestion can only err on the safe side.
+  const perDay = overdue > 0 ? 0 : Math.floor(Math.max(0, remaining) / daysLeft);
 
   // Usual daily spending in the last full months, to judge whether today's allowance is comfortable.
   let usualTotal = 0, usualDays = 0; m = pk;
@@ -77,11 +102,13 @@ export function buildPulse(d: FinanceData, limits: Record<string, number> = {}, 
   const usualPerDay = usualDays ? r2(usualTotal / usualDays) : null;
 
   let status: PulseStatus;
-  if (!expectedIncome && !spent) status = "nodata";
-  else if (!expectedIncome) status = "nodata";
-  else if (remaining <= 0) status = "over";
+  if (!incomes.length && !here.income) status = "nodata";
+  else if (overdue > 0 || remaining <= 0 || perDay <= 0) status = "over";
   else if (usualPerDay !== null && perDay < usualPerDay * 0.85) status = "tight";
   else status = "ok";
+
+  const lastTx = d.transactions.reduce((mx, t) => (t.occurred_on > mx ? t.occurred_on : mx), "");
+  const stale = lastTx !== "" && (br.getTime() - parseLocalDate(lastTx).getTime()) / 86400000 > 7;
 
   const prevSame = prev[Math.min(day, prev.length) - 1] ?? 0;
   const paceVsPrev = prevSame > 0 ? (spent - prevSame) / prevSame : null;
@@ -124,5 +151,5 @@ export function buildPulse(d: FinanceData, limits: Record<string, number> = {}, 
   const biggest = month.filter((t) => t.type !== "payment").sort((a, b) => toNumber(b.amount) - toNumber(a.amount))[0];
   if (biggest && toNumber(biggest.amount) >= 100 && alerts.length < 4) alerts.push({ id: "big", tone: "neutral", title: "Maior gasto do mês", text: `${biggest.description.trim().slice(0, 40)}: ${brl(toNumber(biggest.amount))}.` });
 
-  return { status, day, daysInMonth: dim, daysLeft, spent: r2(spent), expectedIncome, goalReserve, committed, remaining, perDay, usualPerDay, cur, prev, paceVsPrev, upcoming, alerts: alerts.slice(0, 4) };
+  return { status, limitedBy, cash, confidence, stale, overdue, margin, day, daysInMonth: dim, daysLeft, spent: r2(spent), expectedIncome, goalReserve, committed, remaining, perDay, usualPerDay, cur, prev, paceVsPrev, upcoming, alerts: alerts.slice(0, 4) };
 }
