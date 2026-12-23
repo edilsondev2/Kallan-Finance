@@ -10,7 +10,8 @@ import type { FinanceData, Transaction } from "./types";
  */
 export type PulseStatus = "ok" | "tight" | "over" | "nodata";
 export type PulseAlert = { id: string; tone: "attention" | "positive" | "neutral"; title: string; text: string };
-export type Upcoming = { id: string; label: string; amount: number; date: string; overdue: boolean };
+/** A bill that repeats every month and has not shown up yet this month. */
+export type FixedBill = { key: string; label: string; amount: number };
 
 /** Why the suggestion is what it is: the plan's own math, the money actually in the bank, or something overdue that comes first. */
 export type PulseLimit = "budget" | "cash" | "overdue";
@@ -39,7 +40,7 @@ export type Pulse = {
   cur: number[];
   prev: number[];
   paceVsPrev: number | null;
-  upcoming: Upcoming[];
+  fixed: FixedBill[];
   alerts: PulseAlert[];
 };
 
@@ -76,7 +77,8 @@ export function buildPulse(d: FinanceData, limits: Record<string, number> = {}, 
 
   // Recurring bills not seen yet this month are still to come.
   const seen = new Set(d.transactions.filter((t) => spendOf(t) && inMonth(t.occurred_on, k)).map((t) => normalizeDescription(t.description)));
-  const committed = r2(recurringExpenses(d.transactions, k).filter((r) => !seen.has(r.key)).reduce((a, r) => a + r.averageAmount, 0));
+  const fixed: FixedBill[] = recurringExpenses(d.transactions, k).filter((r) => !seen.has(r.key)).map((r) => ({ key: r.key, label: r.label.trim().slice(0, 40), amount: r.averageAmount }));
+  const committed = r2(fixed.reduce((a, r) => a + r.amount, 0));
   const goalReserve = r2(budgetOf(d, now).goalReserve);
 
   const budgetLeft = r2(expectedIncome - goalReserve - committed - spent);
@@ -113,17 +115,6 @@ export function buildPulse(d: FinanceData, limits: Record<string, number> = {}, 
   const prevSame = prev[Math.min(day, prev.length) - 1] ?? 0;
   const paceVsPrev = prevSame > 0 ? (spent - prevSame) / prevSame : null;
 
-  // Card bills and what is already overdue.
-  const today = `${br.getFullYear()}-${String(br.getMonth() + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-  const limit = new Date(br.getTime() + 10 * 86400000);
-  const limitIso = `${limit.getFullYear()}-${String(limit.getMonth() + 1).padStart(2, "0")}-${String(limit.getDate()).padStart(2, "0")}`;
-  const cards = new Map(d.cards.map((c) => [c.id, c.institution_name ?? c.name]));
-  const upcoming: Upcoming[] = d.invoices
-    .filter((i) => i.status !== "paid" && i.due_date && toNumber(i.amount) > 0 && (i.status === "overdue" || (i.due_date >= today && i.due_date <= limitIso)))
-    .map((i) => ({ id: i.id, label: `Fatura ${cards.get(i.card_id) ?? "do cartão"}`, amount: r2(toNumber(i.amount)), date: i.due_date as string, overdue: i.status === "overdue" || (i.due_date as string) < today }))
-    .sort((a, b) => (a.date < b.date ? -1 : 1))
-    .slice(0, 4);
-
   const alerts: PulseAlert[] = [];
   // Possible duplicate: same description and value within 3 days.
   const month = d.transactions.filter((t) => spendOf(t) && inMonth(t.occurred_on, k));
@@ -151,5 +142,5 @@ export function buildPulse(d: FinanceData, limits: Record<string, number> = {}, 
   const biggest = month.filter((t) => t.type !== "payment").sort((a, b) => toNumber(b.amount) - toNumber(a.amount))[0];
   if (biggest && toNumber(biggest.amount) >= 100 && alerts.length < 4) alerts.push({ id: "big", tone: "neutral", title: "Maior gasto do mês", text: `${biggest.description.trim().slice(0, 40)}: ${brl(toNumber(biggest.amount))}.` });
 
-  return { status, limitedBy, cash, confidence, stale, overdue, margin, day, daysInMonth: dim, daysLeft, spent: r2(spent), expectedIncome, goalReserve, committed, remaining, perDay, usualPerDay, cur, prev, paceVsPrev, upcoming, alerts: alerts.slice(0, 4) };
+  return { status, limitedBy, cash, confidence, stale, overdue, margin, day, daysInMonth: dim, daysLeft, spent: r2(spent), expectedIncome, goalReserve, committed, remaining, perDay, usualPerDay, cur, prev, paceVsPrev, fixed, alerts: alerts.slice(0, 4) };
 }
