@@ -138,7 +138,8 @@ function PlansScreen({ onClose }: { onClose: () => void }) {
 
 function Checkout({ plan }: { plan: "start" | "pro" }) {
   const userId = useUserId();
-  const bill = useQuery({ queryKey: ["billing", userId], queryFn: () => getBilling(), retry: false, staleTime: 30_000 });
+  const qc = useQueryClient();
+  const bill = useQuery({ queryKey: ["billing", userId], queryFn: () => getBilling(), retry: false, staleTime: 0, refetchOnMount: "always", refetchOnWindowFocus: true });
   const linked = bill.data?.docMasked ?? null;
   const [asking, setAsking] = useState(false);
   const [doc, setDoc] = useState("");
@@ -152,8 +153,8 @@ function Checkout({ plan }: { plan: "start" | "pro" }) {
       if (!declared) return setErr("Confirme que o documento é seu para continuar.");
     }
     setBusy(true);
-    try { const r = await startCheckout({ data: linked ? { plan } : { plan, cpfCnpj: doc, declared } }); window.location.href = r.url; }
-    catch (e) { setErr(e instanceof Error ? e.message : "Não foi possível iniciar o pagamento."); setBusy(false); }
+    try { const r = await startCheckout({ data: linked ? { plan } : { plan, cpfCnpj: doc, declared } }); await qc.invalidateQueries({ queryKey: ["billing", userId] }); await qc.invalidateQueries({ queryKey: ["identity", userId] }); window.location.href = r.url; }
+    catch (e) { setErr(e instanceof Error ? e.message : "Não foi possível iniciar o pagamento."); setBusy(false); void qc.invalidateQueries({ queryKey: ["billing", userId] }); }
   }
   if (!asking) return <Button type="button" className="mt-6 w-full" onClick={() => setAsking(true)}>Assinar {PLANS[plan].name} · {price(PLANS[plan].priceBrl)}/mês</Button>;
   return (
