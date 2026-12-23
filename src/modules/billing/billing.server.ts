@@ -42,6 +42,8 @@ export async function startCheckout(a: { userId: string; email: string; name: st
     if (!a.declared) throw new Error('Confirme que o CPF ou CNPJ é seu para continuar.');
     if (await asaas.docUsedByOther(doc, a.userId)) throw new Error('Este CPF ou CNPJ já está vinculado a outra conta. Entre na conta original ou fale com o suporte.');
   }
+  // Bind right after the checks (before any call to Asaas), so a later failure or leaving the screen never makes the customer type it again.
+  if (!locked) await bindDoc(a.userId, doc);
   const customer = await asaas.ensureCustomer({ userId: a.userId, name: a.name, email: a.email, cpfCnpj: doc });
   const today = new Date(Date.now() - 3 * 3600_000).toISOString().slice(0, 10); // Brasília
   const created = await asaas.createSubscription({ customer, value: planPrice(a.plan), description: `Kallan Finance — plano ${a.plan === 'pro' ? 'Pro' : 'Start'}`, externalReference: makeExternalRef(a.userId, a.plan), dueDate: today });
@@ -50,7 +52,6 @@ export async function startCheckout(a: { userId: string; email: string; name: st
   if (!url) throw new Error('Não foi possível gerar o link de pagamento. Tente novamente.');
   // Changing plan: the previous Asaas subscription stops charging; access of the paid period is kept until it ends.
   if (active && sub.provider === 'asaas' && sub.provider_ref?.startsWith('sub_')) await asaas.cancelSubscription(sub.provider_ref).catch(() => undefined);
-  if (!locked) await bindDoc(a.userId, doc);
   return { url };
 }
 
