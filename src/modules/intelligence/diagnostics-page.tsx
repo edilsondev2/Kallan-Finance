@@ -1,14 +1,14 @@
 import type { ReactNode } from 'react';
-import { ArrowDownLeft, ArrowUpRight, BarChart3, Info, Lightbulb, Repeat, Scale } from 'lucide-react';
+import { BarChart3, Info, Lightbulb, Repeat } from 'lucide-react';
 import { Page } from '@/components/kallan/page';
 import { IaHero } from '@/components/kallan/ia-hero';
 import { Money } from '@/components/kallan/money';
 import { DemoBadge } from '@/components/kallan/badges';
-import { ProgressBar } from '@/components/kallan/progress-bar';
 import { useFinanceData } from '@/modules/finance/queries';
-import { monthSummary, monthKeyOf, categoryBreakdown, recurringExpenses, generateInsights, dataQuality } from '@/modules/finance/calculations';
+import { healthIndicators } from '@/modules/finance/health';
+import { monthKeyOf, recurringExpenses, generateInsights, dataQuality } from '@/modules/finance/calculations';
 import { PlanAnalyses } from '@/modules/plans/plan-analyses';
-import { monthLabel, formatDateTime } from '@/lib/format';
+import { formatDateTime } from '@/lib/format';
 
 function Block({ title, icon: Icon, children }: { title: string; icon: typeof Lightbulb; children: ReactNode }) {
   return (
@@ -23,17 +23,11 @@ export function DiagnosticsPage() {
   const { data, mode } = useFinanceData();
   if (!data) return null;
   const now = new Date(), ref = monthKeyOf(now);
-  const month = monthSummary(data.transactions, ref);
-  const cats = categoryBreakdown(data.transactions, data.categories, ref);
   const recurring = recurringExpenses(data.transactions, ref);
   const insights = generateInsights(data, ref);
   const quality = dataQuality(data);
+  const health = healthIndicators(data, now);
   const status = mode === 'demo' ? 'Referência ilustrativa' : quality.lastUpdate ? `Atualizado em ${formatDateTime(quality.lastUpdate)}` : 'Sem registros financeiros';
-  const tiles = [
-    { label: 'Entradas', value: month.income, icon: ArrowDownLeft, tone: 'text-emerald-400 bg-emerald-400/10' },
-    { label: 'Saídas', value: month.expenses, icon: ArrowUpRight, tone: 'text-rose-400 bg-rose-400/10' },
-    { label: 'Resultado', value: month.result, icon: Scale, tone: 'text-primary bg-primary/10' },
-  ];
   return (
     <Page>
       <IaHero icon={BarChart3} eyebrow="Kallan IA" title="Relatórios e análises" text="Um olhar claro sobre os números que você já registrou, calculado sem IA e sem gastar respostas do seu plano.">
@@ -42,26 +36,23 @@ export function DiagnosticsPage() {
       </IaHero>
       {mode === 'demo' && <div className="mb-5"><DemoBadge /></div>}
 
-      <h2 className="text-label mb-3 text-muted-foreground">{monthLabel(now)}</h2>
-      <div className="mb-4 grid grid-cols-3 gap-3">
-        {tiles.map((t) => (
-          <div key={t.label} className="rounded-2xl border border-border bg-surface p-4">
-            <span className={`mb-3 flex size-8 items-center justify-center rounded-xl ${t.tone}`}><t.icon className="size-4" /></span>
-            <p className="text-xs text-muted-foreground">{t.label}</p>
-            <Money value={t.value} className="mt-1 block text-base font-semibold sm:text-xl" />
-          </div>
-        ))}
-      </div>
+      <h2 className="text-label mb-3 text-muted-foreground">Saúde financeira</h2>
+      {health.length ? (
+        <div className="mb-4 grid gap-3 sm:grid-cols-2">
+          {health.map((h) => (
+            <div key={h.id} className="rounded-2xl border border-border bg-surface p-4">
+              <p className="text-xs text-muted-foreground">{h.label}</p>
+              <p className={`mt-1 text-2xl font-bold ${h.tone === 'good' ? 'text-emerald-400' : h.tone === 'ok' ? 'text-primary' : h.tone === 'warn' ? 'text-amber-400' : 'text-rose-400'}`}>{h.value}</p>
+              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">{h.hint}</p>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="mb-4 rounded-2xl border border-border bg-surface p-4 text-sm text-muted-foreground">Com pelo menos um mês de entradas e gastos registrados (e uma conta conectada), eu calculo sua reserva de emergência, quanto da renda já está comprometida e quanto você guarda.</p>
+      )}
+      <p className="mb-6 text-[11px] leading-relaxed text-muted-foreground">Referências comuns de educação financeira, calculadas só com os seus registros. Não são recomendação de investimento nem garantia.</p>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <Block title="Onde o dinheiro foi" icon={BarChart3}>
-          {cats.length ? cats.slice(0, 4).map((c) => (
-            <div key={c.categoryId ?? 'none'} className="mb-4 last:mb-0">
-              <div className="mb-1.5 flex justify-between gap-3 text-sm"><span>{c.name}</span><Money value={c.total} /></div>
-              <ProgressBar value={c.share} />
-            </div>
-          )) : <p className="text-sm text-muted-foreground">Sem saídas registradas neste mês.</p>}
-        </Block>
         <Block title="O que os registros mostram" icon={Lightbulb}>
           {insights.length ? insights.map((i) => (
             <div key={i.id} className="mb-4 border-l-2 border-primary pl-3 last:mb-0">

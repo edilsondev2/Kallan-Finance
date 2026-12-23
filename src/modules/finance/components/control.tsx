@@ -1,14 +1,14 @@
 import { useMemo } from "react";
 import { AlertTriangle, CalendarClock, CheckCircle2, Info, TrendingDown, TrendingUp } from "lucide-react";
 import { Money } from "@/components/kallan/money";
-import { formatBRL, formatDate, formatPercent } from "@/lib/format";
+import { formatBRL, formatPercent } from "@/lib/format";
 import { useHideValues } from "@/modules/settings/queries";
 import { useBudgets } from "../budgets";
 import { buildPulse, type Pulse } from "../pulse";
 import type { FinanceData } from "../types";
 
 /** Controle: how much can I spend today, the month's pace against last month, what is coming and what needs attention. */
-export function ControlTab({ data, onOpenCards }: { data: FinanceData; onOpenCards: () => void }) {
+export function ControlTab({ data }: { data: FinanceData }) {
   const budgets = useBudgets();
   const limits = budgets.data?.byCategory;
   const p = useMemo(() => buildPulse(data, limits ?? {}), [data, limits]);
@@ -18,17 +18,15 @@ export function ControlTab({ data, onOpenCards }: { data: FinanceData; onOpenCar
     <div className="k-ctl">
       <Hero p={p} brl={brl} />
       {p.status !== "nodata" && <Pace p={p} />}
-      {p.upcoming.length > 0 && (
-        <section className="k-ctl-card" aria-label="Próximos vencimentos">
-          <div className="k-ctl-h"><h2><CalendarClock /> Próximos vencimentos</h2><button type="button" onClick={onOpenCards}>Ver cartões</button></div>
+      {p.fixed.length > 0 && (
+        <section className="k-ctl-card" aria-label="Contas fixas que ainda vêm">
+          <div className="k-ctl-h"><h2><CalendarClock /> Contas fixas que ainda vêm</h2><span className="k-ctl-pill">{brl(p.committed)} no mês</span></div>
           <ul className="k-ctl-list">
-            {p.upcoming.map((u) => (
-              <li key={u.id}>
-                <span><b>{u.label}</b><small className={u.overdue ? "bad" : ""}>{u.overdue ? "Vencida em " : "Vence em "}{formatDate(u.date, { day: "2-digit", month: "short" })}</small></span>
-                <Money value={u.amount} className="font-semibold" />
-              </li>
+            {p.fixed.slice(0, 5).map((f) => (
+              <li key={f.key}><span><b>{f.label}</b><small>Costuma vir todo mês, ainda não apareceu neste</small></span><Money value={f.amount} className="font-semibold" /></li>
             ))}
           </ul>
+          {p.fixed.length > 5 && <p className="k-ctl-more">e mais {p.fixed.length - 5} (todas já estão descontadas da sua sugestão do dia)</p>}
         </section>
       )}
       {p.alerts.length > 0 && (

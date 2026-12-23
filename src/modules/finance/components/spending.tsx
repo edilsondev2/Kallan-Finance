@@ -63,7 +63,7 @@ export function Spending({ filters, onFilter }: { filters: SpendingSearch; onFil
         ))}
       </div>
       <div key={tab} className="k-sp-body">
-        {tab === "controle" && <ControlTab data={data} onOpenCards={() => setTab("cartoes")} />}
+        {tab === "controle" && <ControlTab data={data} />}
         {tab === "categorias" && <CategoriesTab data={data} onOpenCategory={(id) => onFilter({ tab: "extrato", category: id ?? "none", type: "expense" })} />}
         {tab === "cartoes" && <CardsTab data={data} onAll={() => setTab("extrato")} />}
         {tab === "extrato" && <Transactions filters={filters} onFilter={onFilter} embedded />}

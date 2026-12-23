@@ -1,10 +1,10 @@
 import { useMemo, useState, type CSSProperties } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, ChevronRight, Sparkles, Trophy } from "lucide-react";
+import { ArrowDown, ArrowDownRight, ArrowUp, ArrowUpRight, Sparkles, Trophy } from "lucide-react";
 import { Money } from "@/components/kallan/money";
-import { CategoryIcon, categoryColor } from "@/components/kallan/category-icon";
 import { formatPercent } from "@/lib/format";
-import { categoryBreakdown, monthKeyOf, monthSummary, prevMonth, relativeChange, type MonthKey } from "../calculations";
+import { incomeSources } from "../health";
+import { monthKeyOf, monthSummary, prevMonth, relativeChange, type MonthKey } from "../calculations";
 import type { FinanceData } from "../types";
 
 type Range = "3m" | "6m" | "12m" | "ano";
@@ -55,22 +55,9 @@ export function FlowTab({ data }: { data: FinanceData }) {
   const avgExpenses = withData.length ? withData.reduce((s, m) => s + m.expenses, 0) / withData.length : 0;
 
   const scopeKeys = active !== null ? [months[active]!.k] : keys;
-  const cats = useMemo(() => {
-    const acc = new Map<string, { id: string | null; name: string; icon: string; color: string; total: number }>();
-    for (const k of scopeKeys) {
-      for (const c of categoryBreakdown(data.transactions, data.categories, k)) {
-        const key = c.categoryId ?? "none";
-        const cur = acc.get(key) ?? { id: c.categoryId, name: c.name, icon: c.icon, color: c.color, total: 0 };
-        cur.total += c.total;
-        acc.set(key, cur);
-      }
-    }
-    const all = [...acc.values()].sort((a, b) => b.total - a.total);
-    const sum = all.reduce((s, c) => s + c.total, 0) || 1;
-    return all.slice(0, 6).map((c) => ({ ...c, share: c.total / sum }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, keys, data]);
-  const top = cats[0]?.total || 1;
+  // "Para onde foi" lives in Gastos > Categorias. Here the new information is the other side: where the money came from.
+  const sources = useMemo(() => incomeSources(data.transactions, scopeKeys), [active, keys, data]); // eslint-disable-line react-hooks/exhaustive-deps
+  const topSource = sources[0]?.total || 1;
 
   const first = scopeKeys[0]!;
   const last = scopeKeys[scopeKeys.length - 1]!;
@@ -146,30 +133,24 @@ export function FlowTab({ data }: { data: FinanceData }) {
         </div>
       )}
 
-      {cats.length > 0 ? (
+      {sources.length > 0 ? (
         <>
-          <div className="k-sp-sec"><h2>Para onde foi{active !== null ? ` em ${months[active]!.label}` : ""}</h2></div>
+          <div className="k-sp-sec"><h2>De onde veio{active !== null ? ` em ${months[active]!.label}` : ""}</h2><Link to={"/movimentacoes" as never} search={{ tab: "categorias" } as never}>Ver gastos por categoria</Link></div>
           <div className="k-fx-cats">
-            {cats.map((c, i) => (
-              <Link
-                key={c.id ?? "none"}
-                to={"/movimentacoes" as never}
-                search={{ tab: "extrato", category: c.id ?? "none", type: "expense", from, until } as never}
-                className="k-fx-cat"
-              >
-                <CategoryIcon icon={c.icon} color={c.color} className="size-11 rounded-2xl" />
+            {sources.map((c, i) => (
+              <div key={c.key} className="k-fx-cat">
+                <span className="k-fx-in-ic"><ArrowDown /></span>
                 <span className="k-fx-cat-main">
-                  <span className="k-fx-cat-top"><b>{c.name}</b><Money value={c.total} /></span>
-                  <span className="k-fx-meter"><i style={{ width: `${Math.max(4, (c.total / top) * 100)}%`, background: categoryColor(c.color), "--d": `${i * 60}ms` } as CSSProperties} /></span>
-                  <small>{(c.share * 100).toFixed(1).replace(".", ",")}% dos gastos</small>
+                  <span className="k-fx-cat-top"><b>{c.label}</b><Money value={c.total} /></span>
+                  <span className="k-fx-meter"><i style={{ width: `${Math.max(4, (c.total / topSource) * 100)}%`, background: "#34d399", "--d": `${i * 60}ms` } as CSSProperties} /></span>
+                  <small>{(c.share * 100).toFixed(1).replace(".", ",")}% do que entrou · {c.count} {c.count === 1 ? "entrada" : "entradas"}</small>
                 </span>
-                <ChevronRight />
-              </Link>
+              </div>
             ))}
           </div>
         </>
       ) : (
-        !empty && <p className="k-sp-empty">Sem saídas neste período.</p>
+        !empty && <p className="k-sp-empty">Sem entradas neste período.</p>
       )}
     </>
   );
