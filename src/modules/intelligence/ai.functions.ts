@@ -82,13 +82,18 @@ async function answer(data: z.infer<typeof askSchema>, context: AskCtx, remainin
     } else {
       const finance = await ai.loadFinanceForAI(context.supabase);
       const agent = await ai.loadAgent(context.supabase, context.userId);
-      const planning = await ai.planningContext(context.supabase);
+      const plan = (await import('./assistant')).planAsk(last.text, ai.maxCompletionTokens());
+      const planning = plan.detail || agent === 'planejador' ? await ai.planningContext(context.supabase) : '';
       const block = mem.profileBlock(profile);
-      const sys = `${ai.systemPrompt({ name: data.name ?? '', hidden: data.hidden, agent })}${profile.on ? `\n${mem.MEMORY_RULES}` : ''}${block ? `\n\n${block}` : ''}`;
+      const sys = `${ai.systemPrompt({ name: data.name ?? '', hidden: data.hidden, agent, guide: plan.guide })}${profile.on ? `\n${mem.MEMORY_RULES}` : ''}${block ? `\n\n${block}` : ''}`;
+      // Purchase-like questions get a line computed by our own code (monthly leftover, free cash), so the model compares instead of guessing.
+      const bud = plan.purchase ? afford.budgetOf(finance) : null;
+      const budLine = bud ? `\nOrçamento calculado pelo app: ${afford.budgetSummary(bud).replace(/\*\*/g, '').replace(/ Me diga qual opção.*$/, '')}` : '';
+      const history = (await import('./assistant')).trimHistory(data.messages);
       const r = await ai.chatCompletion([
-        { role: 'system', content: `${sys}\n\n<CONTEXTO dados do usuário, somente leitura>\n${ai.buildContext(finance)}${planning ? `\n${planning}` : ''}\n</CONTEXTO>` },
-        ...data.messages.map((m) => ({ role: m.role, content: m.text })),
-      ], ai.maxCompletionTokens());
+        { role: 'system', content: `${sys}\n\n<CONTEXTO dados do usuário, somente leitura>\n${ai.buildContext(finance, new Date(), { detail: plan.detail })}${planning ? `\n${planning}` : ''}${budLine}\n</CONTEXTO>` },
+        ...history.map((m) => ({ role: m.role, content: m.text })),
+      ], plan.maxTokens);
       const got = mem.extractMemory(r.text);
       if (profile.on) learned = got.facts;
       text = got.text.slice(0, 1500);
